@@ -35,7 +35,7 @@ Either way you still need the steps below.
 ## 2. Get the code
 
 ```bash
-git clone https://github.com/BL4ZE-DEV/OVS-POOS1-CALEB-BOOKSHOP-MANAGER.git
+git clone https://github.com/OVerSolhq/OVS-POOS1-CALEB-BOOKSHOP-MANAGER.git
 cd OVS-POOS1-CALEB-BOOKSHOP-MANAGER
 git checkout feature/custom-rbac
 git pull origin feature/custom-rbac
