@@ -10,29 +10,46 @@
 
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
 
-    --color-zinc-50: #fafafa;
-    --color-zinc-100: #f5f5f5;
-    --color-zinc-200: #e5e5e5;
-    --color-zinc-300: #d4d4d4;
-    --color-zinc-400: #a3a3a3;
-    --color-zinc-500: #737373;
-    --color-zinc-600: #525252;
-    --color-zinc-700: #404040;
-    --color-zinc-800: #262626;
-    --color-zinc-900: #171717;
-    --color-zinc-950: #0a0a0a;
+    /* Warm ink neutrals. These replace the cold zinc scale across every
+       Flux component, so the whole interface reads as paper-and-ink
+       rather than default Laravel greyscale. */
+    --color-zinc-50: #faf8f4;
+    --color-zinc-100: #f4f1eb;
+    --color-zinc-200: #e8e3d9;
+    --color-zinc-300: #d6cfc1;
+    --color-zinc-400: #b0a695;
+    --color-zinc-500: #8a8073;
+    --color-zinc-600: #6b6155;
+    --color-zinc-700: #4d463d;
+    --color-zinc-800: #2b2723;
+    --color-zinc-900: #1a1714;
+    --color-zinc-950: #0f0d0b;
 
-    --color-accent: var(--color-neutral-800);
-    --color-accent-content: var(--color-neutral-800);
+    /* Bookshop gold — the spine of the identity. */
+    --color-gold-50: #fdf8ec;
+    --color-gold-100: #f9edcb;
+    --color-gold-200: #f2d795;
+    --color-gold-300: #e8bb5f;
+    --color-gold-400: #dda43a;
+    --color-gold-500: #c9871f;
+    --color-gold-600: #a86a1a;
+    --color-gold-700: #87521b;
+    --color-gold-800: #6f421f;
+    --color-gold-900: #5d371e;
+    --color-gold-950: #3a1c0b;
+
+    --color-accent: var(--color-gold-700);
+    --color-accent-content: var(--color-gold-700);
     --color-accent-foreground: var(--color-white);
 }
 
 @layer theme {
     .dark {
-        --color-accent: var(--color-white);
-        --color-accent-content: var(--color-white);
-        --color-accent-foreground: var(--color-neutral-800);
+        --color-accent: var(--color-gold-400);
+        --color-accent-content: var(--color-gold-300);
+        --color-accent-foreground: var(--color-zinc-950);
     }
 }
 
@@ -61,6 +78,83 @@ select:focus[data-flux-control] {
     @apply outline-hidden ring-2 ring-accent ring-offset-2 ring-offset-accent-foreground;
 }
 
-/* \[:where(&)\]:size-4 {
-    @apply size-4;
-} */
+/* ---------------------------------------------------------------------------
+   Bookshop brand utilities
+   --------------------------------------------------------------------------- */
+
+/* Foiled gold lettering for headings and wordmarks. */
+@utility text-foil {
+    background-image: linear-gradient(
+        135deg,
+        var(--color-gold-200) 0%,
+        var(--color-gold-400) 42%,
+        var(--color-gold-600) 78%,
+        var(--color-gold-300) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+/* Warm light falling across the top of a surface. */
+@utility bg-lantern {
+    background-image:
+        radial-gradient(38rem 26rem at 12% -8%, color-mix(in oklab, var(--color-gold-400) 16%, transparent), transparent 62%),
+        radial-gradient(30rem 22rem at 92% 4%, color-mix(in oklab, var(--color-gold-600) 10%, transparent), transparent 58%);
+}
+
+/* The deep-ink canvas behind the whole application. */
+@utility bg-ink {
+    background-color: var(--color-zinc-950);
+}
+
+/* The deep-ink canvas with the lantern glow layered on top. */
+@utility bg-ink-lantern {
+    background-color: var(--color-zinc-950);
+    background-image:
+        radial-gradient(52rem 34rem at 8% -12%, color-mix(in oklab, var(--color-gold-600) 14%, transparent), transparent 60%),
+        radial-gradient(40rem 30rem at 96% 0%, color-mix(in oklab, var(--color-zinc-600) 26%, transparent), transparent 55%);
+}
+
+/* A gold hairline that fades out, used to separate editorial sections. */
+@utility rule-foil {
+    height: 1px;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        color-mix(in oklab, var(--color-gold-500) 55%, transparent),
+        transparent
+    );
+}
+
+/* Cards that lift slightly and catch the gold edge on hover. */
+@utility lift {
+    transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+
+    &:hover {
+        transform: translateY(-2px);
+        border-color: color-mix(in oklab, var(--color-gold-500) 32%, transparent);
+        box-shadow: 0 12px 32px -18px color-mix(in oklab, var(--color-gold-700) 70%, transparent);
+    }
+}
+
+/* Gold rule that grows from the left on hover. */
+@utility underline-foil {
+    position: relative;
+
+    &::after {
+        content: '';
+        position: absolute;
+        inset-inline: 0;
+        bottom: -2px;
+        height: 1px;
+        background: var(--color-gold-500);
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform 200ms ease;
+    }
+
+    &:hover::after {
+        transform: scaleX(1);
+    }
+}

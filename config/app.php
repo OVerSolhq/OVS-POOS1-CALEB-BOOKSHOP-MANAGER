@@ -17,6 +17,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Bookshop Currency
+    |--------------------------------------------------------------------------
+    |
+    | The ISO 4217 code used for pricing and sales. Every monetary amount is
+    | stored as an integer number of minor units (kobo for NGN) so that no
+    | float ever touches a price, a total or a ledger entry.
+    |
+    */
+
+    'currency' => env('APP_CURRENCY', 'NGN'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------
     |

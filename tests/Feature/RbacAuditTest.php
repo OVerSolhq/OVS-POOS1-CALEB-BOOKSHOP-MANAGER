@@ -43,7 +43,6 @@ class RbacAuditTest extends TestCase
         return $actor;
     }
 
-
     /**
      * Test role assignment and audit recording.
      */
@@ -105,14 +104,14 @@ class RbacAuditTest extends TestCase
     {
         $actor = $this->createActor();
 
-        $role = Role::where('name', 'manager')->firstOrFail();  
+        $role = Role::where('name', 'manager')->firstOrFail();
 
         // $permission = Permission::create([
         //     'name' => 'products.create',
         //     'display_name' => 'Create Products',
         //     'module' => 'Products',
         // ]);
-       
+
         $permission = Permission::where(
             'name',
             'permissions.assign'
@@ -207,7 +206,7 @@ class RbacAuditTest extends TestCase
         $target = User::factory()->create();
 
         $role = Role::where('name', 'manager')->firstOrFail();
-        
+
         $result = app(UserRoleService::class)
             ->remove($target, $role);
 

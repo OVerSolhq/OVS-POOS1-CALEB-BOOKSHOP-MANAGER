@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
-use App\Models\Role;
 use App\Models\Permission;
+use App\Models\Role;
 use Illuminate\Database\Seeder;
 
 class RBACSeeder extends Seeder
@@ -38,7 +38,6 @@ class RBACSeeder extends Seeder
 
         // Permissions
 
-
         $permissions = [
             // Catalogue
             ['name' => 'products.view', 'display_name' => 'View Products', 'module' => 'Catalogue'],
@@ -54,13 +53,21 @@ class RBACSeeder extends Seeder
             ['name' => 'inventory.adjust', 'display_name' => 'Adjust Stock', 'module' => 'Inventory'],
             ['name' => 'inventory.view_movements', 'display_name' => 'View Stock Movements', 'module' => 'Inventory'],
 
+            // Reservations
+            ['name' => 'reservations.view', 'display_name' => 'View Reservations', 'module' => 'Reservations'],
+            ['name' => 'reservations.create', 'display_name' => 'Reserve Stock', 'module' => 'Reservations'],
+            ['name' => 'reservations.release', 'display_name' => 'Release Reservations', 'module' => 'Reservations'],
+
             // Orders
             ['name' => 'orders.view', 'display_name' => 'View Orders', 'module' => 'Orders'],
             ['name' => 'orders.process', 'display_name' => 'Process Orders', 'module' => 'Orders'],
             ['name' => 'orders.collect', 'display_name' => 'Verify Collections', 'module' => 'Orders'],
 
             // Sales
+            ['name' => 'sales.view', 'display_name' => 'View Sales', 'module' => 'Sales'],
             ['name' => 'sales.record_walk_in', 'display_name' => 'Record Walk-in Sales', 'module' => 'Sales'],
+            ['name' => 'sales.refund', 'display_name' => 'Refund Sales', 'module' => 'Sales'],
+            ['name' => 'sales.void', 'display_name' => 'Void Sales', 'module' => 'Sales'],
 
             // User Management
             ['name' => 'users.view', 'display_name' => 'View Users', 'module' => 'Administration'],
@@ -82,7 +89,6 @@ class RBACSeeder extends Seeder
             );
         }
 
-
         // Define permissions assigned to each role.
         $rolePermissions = [
             'manager' => [
@@ -94,7 +100,7 @@ class RBACSeeder extends Seeder
                 'categories.manage',
                 'prices.manage',
 
-                //user management
+                // user management
                 'users.view',
                 'users.create',
                 'users.update',
@@ -111,7 +117,15 @@ class RBACSeeder extends Seeder
                 'orders.collect',
 
                 // Sales
+                'sales.view',
                 'sales.record_walk_in',
+                'sales.refund',
+                'sales.void',
+
+                // Reservations
+                'reservations.view',
+                'reservations.create',
+                'reservations.release',
 
                 // Governance
                 'audit.view',
@@ -132,7 +146,12 @@ class RBACSeeder extends Seeder
                 'orders.collect',
 
                 // Sales
+                'sales.view',
                 'sales.record_walk_in',
+
+                // Reservations
+                'reservations.view',
+                'reservations.create',
             ],
 
             'technical_admin' => [
@@ -169,7 +188,6 @@ class RBACSeeder extends Seeder
 
             $role->permissions()->syncWithoutDetaching($permissions);
         }
-
 
     }
 }

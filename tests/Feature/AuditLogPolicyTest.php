@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,7 +26,7 @@ class AuditLogPolicyTest extends TestCase
         ]);
 
         foreach ($permissions as $permissionName) {
-            $permission = \App\Models\Permission::create([
+            $permission = Permission::create([
                 'name' => $permissionName,
                 'display_name' => $permissionName,
                 'module' => 'Governance',
@@ -82,7 +83,7 @@ class AuditLogPolicyTest extends TestCase
             ['audit.view']
         );
 
-        $auditLog = new AuditLog();
+        $auditLog = new AuditLog;
 
         $this->assertFalse(
             Gate::forUser($manager)->allows('update', $auditLog)

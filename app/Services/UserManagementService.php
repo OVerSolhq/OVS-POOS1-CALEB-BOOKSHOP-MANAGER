@@ -14,6 +14,9 @@ class UserManagementService
     /**
      * Create a user account and record the action.
      */
+    /**
+     * @param  array{name: string, email: string, password: string}  $data
+     */
     public function create(array $data): User
     {
         return DB::transaction(function () use ($data) {
@@ -40,6 +43,9 @@ class UserManagementService
 
     /**
      * Update user details and record the changes.
+     */
+    /**
+     * @param  array{name?: string, email?: string}  $data
      */
     public function update(User $user, array $data): bool
     {

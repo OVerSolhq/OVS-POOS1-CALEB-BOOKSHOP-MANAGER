@@ -23,7 +23,8 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $this->call([
-            RBACSeeder::class
+            RBACSeeder::class,
+            LocationSeeder::class,
         ]);
     }
 }

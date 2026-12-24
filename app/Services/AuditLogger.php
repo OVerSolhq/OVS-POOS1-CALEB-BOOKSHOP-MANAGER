@@ -9,6 +9,10 @@ use Illuminate\Support\Facades\Request;
 
 class AuditLogger
 {
+    /**
+     * @param  array<string, mixed>  $oldValues
+     * @param  array<string, mixed>  $newValues
+     */
     public function log(
         string $action,
         ?Model $auditable = null,
