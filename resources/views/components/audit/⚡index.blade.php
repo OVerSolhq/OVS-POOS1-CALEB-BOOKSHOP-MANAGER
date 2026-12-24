@@ -128,271 +128,301 @@ new #[Layout('layouts.app')]
 ?>
 
 
-<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-8">
 
     {{-- Page heading --}}
-    <div>
-        <flux:heading size="xl">Audit History</flux:heading>
-        <flux:subheading>
-            Monitor and review activities performed within the bookshop system.
-        </flux:subheading>
-    </div>
+    <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+            <p class="text-[0.7rem] font-semibold uppercase tracking-[0.35em] text-gold-400">
+                {{ __('Governance') }}
+            </p>
 
-    {{-- Summary cards --}}
-    <div class="grid gap-4 sm:grid-cols-2">
+            <h1 class="mt-3 font-display text-4xl leading-tight text-zinc-50 sm:text-5xl">
+                {{ __('Audit History') }}
+            </h1>
 
-        <div class="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-700 dark:bg-neutral-900">
-            <flux:text class="text-sm text-neutral-500">
-                Total Activities
-            </flux:text>
-
-            <div class="mt-2 text-3xl font-semibold">
-                {{ number_format($this->totalActivities) }}
-            </div>
+            <p class="mt-4 max-w-xl text-sm leading-relaxed text-zinc-400">
+                {{ __('Monitor and review activities performed within the bookshop system.') }}
+            </p>
         </div>
 
-        <div class="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-700 dark:bg-neutral-900">
-            <flux:text class="text-sm text-neutral-500">
-                Activities Today
-            </flux:text>
+        <div class="flex flex-wrap gap-4">
+            <div class="min-w-32 rounded-xl border border-gold-500/25 bg-gold-500/5 px-5 py-4">
+                <div class="text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
+                    {{ __('Total activities') }}
+                </div>
+                <div class="mt-2 font-display text-3xl leading-none text-gold-400">
+                    {{ number_format($this->totalActivities) }}
+                </div>
+            </div>
 
-            <div class="mt-2 text-3xl font-semibold">
-                {{ number_format($this->todayActivities) }}
+            <div class="min-w-32 rounded-xl border border-zinc-900/10 bg-white/5 px-5 py-4 dark:border-white/10">
+                <div class="text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
+                    {{ __('Today') }}
+                </div>
+                <div class="mt-2 font-display text-3xl leading-none text-zinc-50">
+                    {{ number_format($this->todayActivities) }}
+                </div>
             </div>
         </div>
-
     </div>
 
     {{-- Search and filters --}}
-    <div class="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-700 dark:bg-neutral-900">
+    <div class="grid gap-4 sm:grid-cols-2">
 
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+            <flux:input
+                wire:model.live.debounce.400ms="search"
+                placeholder="Search user, email or activity..."
+                icon="magnifying-glass"
+                label="Search activities"
+            />
+        </div>
 
-            <div>
-                <flux:input
-                    wire:model.live.debounce.400ms="search"
-                    placeholder="Search user, email or activity..."
-                    icon="magnifying-glass"
-                    label="Search activities"
-                />
-            </div>
+        <div>
+            <flux:field>
+                <flux:label>Filter by action</flux:label>
 
-            <div>
-                <flux:field>
-                    <flux:label>Filter by action</flux:label>
+                <flux:select wire:model.live="actionFilter">
+                    <option value="">All activities</option>
 
-                    <flux:select wire:model.live="actionFilter">
-                        <option value="">All activities</option>
+                    @foreach ($this->actions as $action)
+                        <option value="{{ $action }}">
+                            {{ $action }}
+                        </option>
+                    @endforeach
 
-                        @foreach ($this->actions as $action)
-                            <option value="{{ $action }}">
-                                {{ $action }}
-                            </option>
-                        @endforeach
-
-                    </flux:select>
-                </flux:field>
-            </div>
-
+                </flux:select>
+            </flux:field>
         </div>
 
     </div>
 
     {{-- Activity table --}}
-    <div class="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900">
+    <flux:card body="flush">
+        <flux:card.header>
+            <flux:card.heading size="lg">{{ __('Activity Records') }}</flux:card.heading>
+            <flux:card.subheading>{{ __('A chronological record of system activities.') }}</flux:card.subheading>
+        </flux:card.header>
 
-        <div class="border-b border-neutral-200 p-5 dark:border-neutral-700">
-            <flux:heading size="lg">Activity Records</flux:heading>
+        <flux:card.body>
+            <div class="overflow-x-auto">
 
-            <flux:text class="mt-1 text-sm text-neutral-500">
-                A chronological record of system activities.
-            </flux:text>
-        </div>
+                <table class="w-full text-left text-sm">
 
-        <div class="overflow-x-auto">
-
-            <table class="w-full text-left text-sm">
-
-                <thead class="bg-neutral-50 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
-                    <tr>
-                        <th class="px-5 py-3 font-medium">User</th>
-                        <th class="px-5 py-3 font-medium">Action</th>
-                        <th class="px-5 py-3 font-medium">Affected Record</th>
-                        <th class="px-5 py-3 font-medium">Date</th>
-                        <th class="px-5 py-3 font-medium">Details</th>
-                    </tr>
-                </thead>
-
-                <tbody class="divide-y divide-neutral-200 dark:divide-neutral-700">
-
-                    @forelse ($this->logs as $log)
-
-                        <tr wire:key="audit-log-{{ $log->id }}"
-                            class="hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
-
-                            <td class="px-5 py-4">
-                                <div class="font-medium">
-                                    {{ $log->user?->name ?? 'Deleted / System User' }}
-                                </div>
-
-                                @if ($log->user)
-                                    <div class="text-xs text-neutral-500">
-                                        {{ $log->user->email }}
-                                    </div>
-                                @endif
-                            </td>
-
-                            <td class="px-5 py-4">
-                                <span class="inline-flex rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
-                                    {{ $log->action }}
-                                </span>
-                            </td>
-
-                            <td class="px-5 py-4">
-                                @if ($log->auditable_type)
-                                    <div>
-                                        {{ class_basename($log->auditable_type) }}
-                                    </div>
-                                    <div class="text-xs text-neutral-500">
-                                        ID: {{ $log->auditable_id }}
-                                    </div>
-                                @else
-                                    <span class="text-neutral-400">
-                                        No associated record
-                                    </span>
-                                @endif
-                            </td>
-
-                            <td class="px-5 py-4 whitespace-nowrap">
-                                {{ $log->created_at?->format('d M Y') }}
-                                <div class="text-xs text-neutral-500">
-                                    {{ $log->created_at?->format('h:i A') }}
-                                </div>
-                            </td>
-
-                            <td class="px-5 py-4">
-                                <flux:button
-                                    size="sm"
-                                    variant="ghost"
-                                    wire:click="showDetails({{ $log->id }})"
-                                >
-                                    {{ $selectedLogId === $log->id ? 'Hide' : 'View' }}
-                                </flux:button>
-                            </td>
-
-                        </tr>
-
-                    @empty
-
+                    <thead class="border-b border-zinc-900/10 bg-zinc-50/80 dark:border-white/10 dark:bg-white/5">
                         <tr>
-                            <td colspan="5" class="px-5 py-12 text-center">
-                                <div class="font-medium text-neutral-600 dark:text-neutral-300">
-                                    No audit records found.
-                                </div>
-
-                                <div class="mt-1 text-sm text-neutral-500">
-                                    Try changing your search or filter.
-                                </div>
-                            </td>
+                            <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">
+                                {{ __('User') }}
+                            </th>
+                            <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">
+                                {{ __('Action') }}
+                            </th>
+                            <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">
+                                {{ __('Affected record') }}
+                            </th>
+                            <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">
+                                {{ __('Date') }}
+                            </th>
+                            <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">
+                                {{ __('Details') }}
+                            </th>
                         </tr>
+                    </thead>
 
-                    @endforelse
+                    <tbody class="divide-y divide-zinc-900/5 dark:divide-white/5">
 
-                </tbody>
+                        @forelse ($this->logs as $log)
+                            @php
+                                $tone = match (true) {
+                                    str_contains($log->action, 'assigned') => 'green',
+                                    str_contains($log->action, 'revoked'), str_contains($log->action, 'removed') => 'red',
+                                    str_contains($log->action, 'created') => 'sky',
+                                    str_contains($log->action, 'updated') => 'amber',
+                                    default => 'zinc',
+                                };
+                            @endphp
 
-            </table>
+                            <tr wire:key="audit-log-{{ $log->id }}" class="transition-colors hover:bg-gold-500/5">
 
-        </div>
+                                <td class="px-5 py-4">
+                                    <div class="flex items-center gap-3">
+                                        <flux:avatar
+                                            :name="$log->user?->name ?? 'System'"
+                                            size="sm"
+                                            color="auto"
+                                            circle
+                                        />
+
+                                        <div class="min-w-0">
+                                            <div class="truncate font-medium text-zinc-100">
+                                                {{ $log->user?->name ?? 'Deleted / System User' }}
+                                            </div>
+                                            @if ($log->user)
+                                                <div class="truncate text-xs text-zinc-500">
+                                                    {{ $log->user->email }}
+                                                </div>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </td>
+
+                                <td class="px-5 py-4">
+                                    <flux:badge :color="$tone" variant="soft" size="sm">
+                                        {{ $log->action }}
+                                    </flux:badge>
+                                </td>
+
+                                <td class="px-5 py-4">
+                                    @if ($log->auditable_type)
+                                        <div class="text-zinc-200">
+                                            {{ class_basename($log->auditable_type) }}
+                                        </div>
+                                        <div class="text-xs text-zinc-500">
+                                            ID: {{ $log->auditable_id }}
+                                        </div>
+                                    @else
+                                        <span class="text-zinc-500">
+                                            {{ __('No associated record') }}
+                                        </span>
+                                    @endif
+                                </td>
+
+                                <td class="px-5 py-4 whitespace-nowrap">
+                                    <div class="text-zinc-200">
+                                        {{ $log->created_at?->format('d M Y') }}
+                                    </div>
+                                    <div class="text-xs text-zinc-500">
+                                        {{ $log->created_at?->format('h:i A') }}
+                                    </div>
+                                </td>
+
+                                <td class="px-5 py-4 text-right">
+                                    <flux:button
+                                        size="sm"
+                                        variant="ghost"
+                                        wire:click="showDetails({{ $log->id }})"
+                                    >
+                                        {{ $selectedLogId === $log->id ? 'Hide' : 'View' }}
+                                    </flux:button>
+                                </td>
+
+                            </tr>
+
+                        @empty
+
+                            <tr>
+                                <td colspan="5" class="px-5 py-16 text-center">
+                                    <div class="flex flex-col items-center gap-2">
+                                        <span class="flex size-10 items-center justify-center rounded-full border border-gold-500/30 bg-gold-500/10 text-gold-400">
+                                            <flux:icon name="document-text" variant="outline" />
+                                        </span>
+                                        <div class="font-medium text-zinc-300">
+                                            {{ __('No audit records found.') }}
+                                        </div>
+                                        <div class="text-sm text-zinc-500">
+                                            {{ __('Try changing your search or filter.') }}
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+
+                        @endforelse
+
+                    </tbody>
+
+                </table>
+
+            </div>
+        </flux:card.body>
 
         {{-- Pagination --}}
         @if ($this->logs->hasPages())
-            <div class="border-t border-neutral-200 p-4 dark:border-neutral-700">
+            <flux:card.footer>
                 {{ $this->logs->links() }}
-            </div>
+            </flux:card.footer>
         @endif
-
-    </div>
+    </flux:card>
 
     {{-- Selected activity details --}}
     @if ($this->selectedLog)
-
-        <div class="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-700 dark:bg-neutral-900">
-
-            <div class="mb-5 flex items-center justify-between gap-3">
-                <div>
-                    <flux:heading size="lg">Activity Details</flux:heading>
-
-                    <flux:text class="text-sm text-neutral-500">
-                        Audit record #{{ $this->selectedLog->id }}
-                    </flux:text>
-                </div>
-
-                <flux:button
-                    size="sm"
-                    variant="ghost"
-                    wire:click="$set('selectedLogId', null)"
-                >
-                    Close
-                </flux:button>
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-
-                <div>
-                    <flux:text class="text-xs text-neutral-500">Performed by</flux:text>
-                    <div class="mt-1 font-medium">
-                        {{ $this->selectedLog->user?->name ?? 'Deleted / System User' }}
+        <flux:card class="lift">
+            <flux:card.header>
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <flux:card.heading size="lg">{{ __('Activity Details') }}</flux:card.heading>
+                        <flux:card.subheading>
+                            {{ __('Audit record #'.$this->selectedLog->id) }}
+                        </flux:card.subheading>
                     </div>
-                </div>
 
-                <div>
-                    <flux:text class="text-xs text-neutral-500">Action</flux:text>
-                    <div class="mt-1 font-medium">
-                        {{ $this->selectedLog->action }}
+                    <flux:button
+                        size="sm"
+                        variant="ghost"
+                        wire:click="$set('selectedLogId', null)"
+                    >
+                        {{ __('Close') }}
+                    </flux:button>
+                </div>
+            </flux:card.header>
+
+            <flux:card.body>
+                <div class="grid gap-6 sm:grid-cols-2">
+
+                    <div>
+                        <flux:text size="sm" class="text-zinc-500">{{ __('Performed by') }}</flux:text>
+                        <div class="mt-1 font-medium text-zinc-100">
+                            {{ $this->selectedLog->user?->name ?? 'Deleted / System User' }}
+                        </div>
                     </div>
-                </div>
 
-                <div>
-                    <flux:text class="text-xs text-neutral-500">IP Address</flux:text>
-                    <div class="mt-1 font-medium">
-                        {{ $this->selectedLog->ip_address ?? 'Not recorded' }}
+                    <div>
+                        <flux:text size="sm" class="text-zinc-500">{{ __('Action') }}</flux:text>
+                        <div class="mt-1 font-medium text-zinc-100">
+                            {{ $this->selectedLog->action }}
+                        </div>
                     </div>
-                </div>
 
-                <div>
-                    <flux:text class="text-xs text-neutral-500">Date and Time</flux:text>
-                    <div class="mt-1 font-medium">
-                        {{ $this->selectedLog->created_at?->format('d M Y, h:i:s A') }}
+                    <div>
+                        <flux:text size="sm" class="text-zinc-500">{{ __('IP Address') }}</flux:text>
+                        <div class="mt-1 font-medium text-zinc-100">
+                            {{ $this->selectedLog->ip_address ?? 'Not recorded' }}
+                        </div>
                     </div>
+
+                    <div>
+                        <flux:text size="sm" class="text-zinc-500">{{ __('Date and Time') }}</flux:text>
+                        <div class="mt-1 font-medium text-zinc-100">
+                            {{ $this->selectedLog->created_at?->format('d M Y, h:i:s A') }}
+                        </div>
+                    </div>
+
                 </div>
 
-            </div>
+                {{-- Previous values --}}
+                <div class="mt-8">
+                    <flux:heading size="sm">{{ __('Previous Values') }}</flux:heading>
 
-            {{-- Previous values --}}
-            <div class="mt-6">
-                <flux:heading size="sm">Previous Values</flux:heading>
+                    <pre class="mt-2 overflow-x-auto rounded-lg border border-zinc-900/10 bg-zinc-50 p-4 text-xs text-zinc-700 dark:border-white/10 dark:bg-black/30 dark:text-zinc-300">{{ json_encode($this->selectedLog->old_values ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                </div>
 
-                <pre class="mt-2 overflow-x-auto rounded-lg bg-neutral-100 p-4 text-xs dark:bg-neutral-800">{{ json_encode($this->selectedLog->old_values ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
-            </div>
+                {{-- New values --}}
+                <div class="mt-6">
+                    <flux:heading size="sm">{{ __('New Values') }}</flux:heading>
 
-            {{-- New values --}}
-            <div class="mt-5">
-                <flux:heading size="sm">New Values</flux:heading>
+                    <pre class="mt-2 overflow-x-auto rounded-lg border border-zinc-900/10 bg-zinc-50 p-4 text-xs text-zinc-700 dark:border-white/10 dark:bg-black/30 dark:text-zinc-300">{{ json_encode($this->selectedLog->new_values ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                </div>
 
-                <pre class="mt-2 overflow-x-auto rounded-lg bg-neutral-100 p-4 text-xs dark:bg-neutral-800">{{ json_encode($this->selectedLog->new_values ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
-            </div>
+                {{-- User agent --}}
+                <div class="mt-6">
+                    <flux:heading size="sm">{{ __('User Agent') }}</flux:heading>
 
-            {{-- User agent --}}
-            <div class="mt-5">
-                <flux:heading size="sm">User Agent</flux:heading>
-
-                <p class="mt-2 break-all text-sm text-neutral-500">
-                    {{ $this->selectedLog->user_agent ?? 'Not recorded' }}
-                </p>
-            </div>
-
-        </div>
-
+                    <p class="mt-2 break-all text-sm text-zinc-500">
+                        {{ $this->selectedLog->user_agent ?? 'Not recorded' }}
+                    </p>
+                </div>
+            </flux:card.body>
+        </flux:card>
     @endif
 
 </div>

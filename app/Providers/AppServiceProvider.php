@@ -26,7 +26,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
 
-        Gate::define('permission', function($user, String $permission): bool {
+        Gate::define('permission', function ($user, string $permission): bool {
             return $user->hasPermission($permission);
         });
     }

@@ -16,6 +16,9 @@ class Role extends Model
     /**
      * Users assigned to this role.
      */
+    /**
+     * @return BelongsToMany<User, $this>
+     */
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class)
@@ -25,13 +28,14 @@ class Role extends Model
     /**
      * Permissions assigned to this role.
      */
+    /**
+     * @return BelongsToMany<Permission, $this>
+     */
     public function permissions(): BelongsToMany
     {
         return $this->belongsToMany(Permission::class)
             ->withTimestamps();
     }
-
-
 
     /**
      * Check whether this role has a permission.
@@ -66,5 +70,4 @@ class Role extends Model
 
         $this->permissions()->detach($permission->id);
     }
-
 }

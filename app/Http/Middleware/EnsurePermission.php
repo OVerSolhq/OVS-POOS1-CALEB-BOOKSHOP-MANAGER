@@ -8,7 +8,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsurePermission
 {
-    public function handle(Request $request,Closure $next,string $permission): Response {
+    public function handle(Request $request, Closure $next, string $permission): Response
+    {
         $user = $request->user();
 
         // Ensure the user is authenticated.

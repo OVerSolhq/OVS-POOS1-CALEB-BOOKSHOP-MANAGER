@@ -3,15 +3,21 @@
     <head>
         @include('partials.head')
     </head>
-    <body class="min-h-screen bg-white antialiased dark:bg-linear-to-b dark:from-neutral-950 dark:to-neutral-900">
-        <div class="bg-background flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
+    <body class="min-h-screen bg-white antialiased dark:bg-ink dark:bg-lantern">
+        <div class="relative flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
+            <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-gold-500/60 to-transparent"></div>
+
             <div class="flex w-full max-w-sm flex-col gap-2">
-                <a href="{{ route('home') }}" class="flex flex-col items-center gap-2 font-medium" wire:navigate>
-                    <span class="flex h-9 w-9 mb-1 items-center justify-center rounded-md">
-                        <x-app-logo-icon class="size-9 fill-current text-black dark:text-white" />
+                <a href="{{ route('home') }}" class="flex flex-col items-center gap-3 font-medium" wire:navigate>
+                    <span class="flex size-12 items-center justify-center rounded-xl bg-linear-to-br from-gold-300 via-gold-500 to-gold-700 text-zinc-950 shadow-lg shadow-gold-900/40 ring-1 ring-gold-200/40">
+                        <x-app-logo-icon class="size-7" />
                     </span>
-                    <span class="sr-only">{{ config('app.name', 'Laravel') }}</span>
+
+                    <span class="font-display text-lg tracking-tight text-zinc-100">
+                        {{ config('app.name') }}
+                    </span>
                 </a>
+
                 <div class="flex flex-col gap-6">
                     {{ $slot }}
                 </div>

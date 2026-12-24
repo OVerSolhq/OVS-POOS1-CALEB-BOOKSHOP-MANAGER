@@ -151,225 +151,235 @@ new #[Layout('layouts.app')] class extends Component
 
 
     public function updateUser(
-    UserManagementService $userService
+        UserManagementService $userService
     ): void {
-    $user = User::findOrFail($this->editingUserId);
+        $user = User::findOrFail($this->editingUserId);
 
-    Gate::authorize('update', $user);
+        Gate::authorize('update', $user);
 
-    $validated = $this->validate([
-        'editName' => ['required', 'string', 'max:255'],
-        'editEmail' => [
-            'required',
-            'email',
-            'max:255',
-            Rule::unique('users', 'email')->ignore($user->id),
-        ],
-    ]);
+        $validated = $this->validate([
+            'editName' => ['required', 'string', 'max:255'],
+            'editEmail' => [
+                'required',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email')->ignore($user->id),
+            ],
+        ]);
 
-    $updated = $userService->update($user, [
-        'name' => $validated['editName'],
-        'email' => $validated['editEmail'],
-    ]);
+        $updated = $userService->update($user, [
+            'name' => $validated['editName'],
+            'email' => $validated['editEmail'],
+        ]);
 
-    $this->showEditForm = false;
-    $this->reset(['editingUserId', 'editName', 'editEmail']);
+        $this->showEditForm = false;
+        $this->reset(['editingUserId', 'editName', 'editEmail']);
 
-    session()->flash(
-        'status',
-        $updated
-            ? 'Staff account updated successfully.'
-            : 'No changes were necessary.'
-    );
+        session()->flash(
+            'status',
+            $updated
+                ? 'Staff account updated successfully.'
+                : 'No changes were necessary.'
+        );
     }
 
 };
 ?>
 
-<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-8">
 
     {{-- Page heading --}}
-    <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
-            <flux:heading size="xl">Staff Management</flux:heading>
-            <flux:text class="mt-1">
-                Manage staff accounts and view assigned roles.
-            </flux:text>
+            <p class="text-[0.7rem] font-semibold uppercase tracking-[0.35em] text-gold-400">
+                {{ __('People') }}
+            </p>
+
+            <h1 class="mt-3 font-display text-4xl leading-tight text-zinc-50 sm:text-5xl">
+                {{ __('Staff Management') }}
+            </h1>
+
+            <p class="mt-4 max-w-xl text-sm leading-relaxed text-zinc-400">
+                {{ __('Manage staff accounts and view assigned roles.') }}
+            </p>
         </div>
 
         @can('create', App\Models\User::class)
             <flux:button
-                wire:click="$set('showCreateForm', true)"
                 variant="primary"
                 icon="user-plus"
+                wire:click="$set('showCreateForm', true)"
             >
-                Add Staff
+                {{ __('Add Staff') }}
             </flux:button>
         @endcan
     </div>
 
     {{-- Success message --}}
     @if (session('status'))
-        <flux:callout variant="success">
+        <flux:callout variant="success" icon="check-circle">
             {{ session('status') }}
         </flux:callout>
     @endif
 
     {{-- Create account form --}}
     @if ($showCreateForm)
-        <div class="rounded-xl border border-neutral-200 p-5 dark:border-neutral-700">
+        <flux:card class="lift">
+            <flux:card.header>
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <flux:card.heading size="lg">{{ __('Create Staff Account') }}</flux:card.heading>
+                        <flux:card.subheading>{{ __('Enter the new account details.') }}</flux:card.subheading>
+                    </div>
 
-            <div class="mb-5 flex items-center justify-between">
-                <div>
-                    <flux:heading size="lg">Create Staff Account</flux:heading>
-                    <flux:text class="mt-1">
-                        Enter the new account details.
-                    </flux:text>
-                </div>
-
-                <flux:button
-                    variant="ghost"
-                    size="sm"
-                    icon="x-mark"
-                    wire:click="$set('showCreateForm', false)"
-                />
-            </div>
-
-            <form wire:submit="createUser" class="flex flex-col gap-4">
-
-                <flux:input
-                    wire:model="name"
-                    label="Full name"
-                    placeholder="Enter full name"
-                    required
-                />
-
-                <flux:input
-                    wire:model="email"
-                    type="email"
-                    label="Email address"
-                    placeholder="staff@example.com"
-                    required
-                />
-
-                <flux:input
-                    wire:model="password"
-                    type="password"
-                    label="Initial password"
-                    viewable
-                    required
-                />
-
-                <flux:input
-                    wire:model="password_confirmation"
-                    type="password"
-                    label="Confirm password"
-                    required
-                />
-
-                @if (auth()->user()->hasPermission('roles.manage'))
-                    <flux:select wire:model="role" label="Assigned role">
-                        <flux:select.option value="staff">Staff</flux:select.option>
-                        <flux:select.option value="manager">Manager</flux:select.option>
-                        <flux:select.option value="technical_admin">
-                            Technical Administrator
-                        </flux:select.option>
-                    </flux:select>
-                @else
-                    <flux:input
-                        label="Assigned role"
-                        value="Staff"
-                        disabled
-                    />
-                @endif
-
-                <flux:text size="xs" class="text-neutral-500">
-                    New accounts must verify their email before accessing
-                    verified application areas.
-                </flux:text>
-
-                <div class="flex justify-end gap-2 pt-3">
                     <flux:button
-                        type="button"
                         variant="ghost"
+                        size="sm"
+                        icon="x-mark"
+                        square
                         wire:click="$set('showCreateForm', false)"
-                    >
-                        Cancel
-                    </flux:button>
-
-                    <flux:button
-                        type="submit"
-                        variant="primary"
-                    >
-                        Create Account
-                    </flux:button>
+                    />
                 </div>
+            </flux:card.header>
 
-            </form>
-        </div>
+            <flux:card.body>
+                <form wire:submit="createUser" class="flex flex-col gap-4">
+
+                    <flux:input
+                        wire:model="name"
+                        label="Full name"
+                        placeholder="Enter full name"
+                        required
+                    />
+
+                    <flux:input
+                        wire:model="email"
+                        type="email"
+                        label="Email address"
+                        placeholder="staff@example.com"
+                        required
+                    />
+
+                    <flux:input
+                        wire:model="password"
+                        type="password"
+                        label="Initial password"
+                        viewable
+                        required
+                    />
+
+                    <flux:input
+                        wire:model="password_confirmation"
+                        type="password"
+                        label="Confirm password"
+                        required
+                    />
+
+                    @if (auth()->user()->hasPermission('roles.manage'))
+                        <flux:select wire:model="role" label="Assigned role">
+                            <flux:select.option value="staff">Staff</flux:select.option>
+                            <flux:select.option value="manager">Manager</flux:select.option>
+                            <flux:select.option value="technical_admin">
+                                Technical Administrator
+                            </flux:select.option>
+                        </flux:select>
+                    @else
+                        <flux:input
+                            label="Assigned role"
+                            value="Staff"
+                            disabled
+                        />
+                    @endif
+
+                    <flux:text size="sm" class="text-zinc-500">
+                        {{ __('New accounts must verify their email before accessing verified application areas.') }}
+                    </flux:text>
+
+                    <div class="flex justify-end gap-2 pt-3">
+                        <flux:button
+                            type="button"
+                            variant="ghost"
+                            wire:click="$set('showCreateForm', false)"
+                        >
+                            {{ __('Cancel') }}
+                        </flux:button>
+
+                        <flux:button
+                            type="submit"
+                            variant="primary"
+                        >
+                            {{ __('Create Account') }}
+                        </flux:button>
+                    </div>
+
+                </form>
+            </flux:card.body>
+        </flux:card>
     @endif
 
 
     {{-- Edit staff account form --}}
     @if ($showEditForm)
-        <div class="rounded-xl border border-neutral-200 p-5 dark:border-neutral-700">
-
-            <div class="mb-5 flex items-center justify-between">
-                <div>
-                    <flux:heading size="lg">Edit Staff Account</flux:heading>
-                    <flux:text class="mt-1">
-                        Update the staff member's account information.
-                    </flux:text>
-                </div>
-
-                <flux:button
-                    variant="ghost"
-                    size="sm"
-                    icon="x-mark"
-                    wire:click="$set('showEditForm', false)"
-                />
-            </div>
-
-            <form wire:submit="updateUser" class="flex flex-col gap-4">
-
-                <flux:input
-                    wire:model="editName"
-                    label="Full name"
-                    required
-                />
-
-                <flux:input
-                    wire:model="editEmail"
-                    type="email"
-                    label="Email address"
-                    required
-                />
-
-                <flux:text size="xs" class="text-neutral-500">
-                    Password and role changes are managed separately.
-                </flux:text>
-
-                <div class="flex justify-end gap-2 pt-3">
+        <flux:card class="lift">
+            <flux:card.header>
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <flux:card.heading size="lg">{{ __('Edit Staff Account') }}</flux:card.heading>
+                        <flux:card.subheading>{{ __('Update the staff member\'s account information.') }}</flux:card.subheading>
+                    </div>
 
                     <flux:button
-                        type="button"
                         variant="ghost"
+                        size="sm"
+                        icon="x-mark"
+                        square
                         wire:click="$set('showEditForm', false)"
-                    >
-                        Cancel
-                    </flux:button>
-
-                    <flux:button
-                        type="submit"
-                        variant="primary"
-                    >
-                        Save Changes
-                    </flux:button>
-
+                    />
                 </div>
+            </flux:card.header>
 
-            </form>
-        </div>
+            <flux:card.body>
+                <form wire:submit="updateUser" class="flex flex-col gap-4">
+
+                    <flux:input
+                        wire:model="editName"
+                        label="Full name"
+                        required
+                    />
+
+                    <flux:input
+                        wire:model="editEmail"
+                        type="email"
+                        label="Email address"
+                        required
+                    />
+
+                    <flux:text size="sm" class="text-zinc-500">
+                        {{ __('Password and role changes are managed separately.') }}
+                    </flux:text>
+
+                    <div class="flex justify-end gap-2 pt-3">
+
+                        <flux:button
+                            type="button"
+                            variant="ghost"
+                            wire:click="$set('showEditForm', false)"
+                        >
+                            {{ __('Cancel') }}
+                        </flux:button>
+
+                        <flux:button
+                            type="submit"
+                            variant="primary"
+                        >
+                            {{ __('Save Changes') }}
+                        </flux:button>
+
+                    </div>
+
+                </form>
+            </flux:card.body>
+        </flux:card>
     @endif
 
 
@@ -398,83 +408,112 @@ new #[Layout('layouts.app')] class extends Component
     </div>
 
     {{-- Staff directory --}}
-    <div class="overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-700">
+    <flux:card body="flush">
+        <flux:card.body>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
 
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
-
-                <thead class="bg-neutral-50 dark:bg-neutral-800">
-                    <tr>
-                        <th class="px-4 py-3 font-medium">Name</th>
-                        <th class="px-4 py-3 font-medium">Email</th>
-                        <th class="px-4 py-3 font-medium">Role</th>
-                        <th class="px-4 py-3 font-medium">Joined</th>
-                        <th class="px-4 py-3 font-medium text-right">Actions</th>
-                    </tr>
-                </thead>
-
-                <tbody class="divide-y divide-neutral-200 dark:divide-neutral-700">
-
-                    @forelse ($this->users as $user)
-                        <tr wire:key="user-{{ $user->id }}">
-
-                            <td class="px-4 py-3 font-medium">
-                                {{ $user->name }}
-                            </td>
-
-                            <td class="px-4 py-3 text-neutral-500">
-                                {{ $user->email }}
-                            </td>
-
-                            <td class="px-4 py-3">
-                                <div class="flex flex-wrap gap-1">
-                                    @forelse ($user->roles as $role)
-                                        <flux:badge color="blue">
-                                            {{ $role->display_name }}
-                                        </flux:badge>
-                                    @empty
-                                        <flux:badge color="zinc">
-                                            Unassigned
-                                        </flux:badge>
-                                    @endforelse
-                                </div>
-                            </td>
-
-                            <td class="px-4 py-3 text-neutral-500">
-                                {{ $user->created_at->format('d M Y') }}
-                            </td>
-
-                            <td class="px-4 py-3 text-right">
-                                @can('update', $user)
-                                    <flux:button
-                                        size="sm"
-                                        variant="ghost"
-                                        icon="pencil"
-                                        wire:click="startEditing({{ $user->id }})"
-                                    >
-                                        Edit
-                                    </flux:button>
-                                @endcan
-                            </td>
-
-                        </tr>
-                    @empty
+                    <thead class="border-b border-zinc-900/10 bg-zinc-50/80 dark:border-white/10 dark:bg-white/5">
                         <tr>
-                            <td colspan="5" class="px-4 py-8 text-center text-neutral-500">
-                                No staff accounts found.
-                            </td>
+                            <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">
+                                {{ __('Person') }}
+                            </th>
+                            <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">
+                                {{ __('Role') }}
+                            </th>
+                            <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">
+                                {{ __('Joined') }}
+                            </th>
+                            <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">
+                                {{ __('Actions') }}
+                            </th>
                         </tr>
-                    @endforelse
+                    </thead>
 
-                </tbody>
+                    <tbody class="divide-y divide-zinc-900/5 dark:divide-white/5">
 
-            </table>
-        </div>
+                        @forelse ($this->users as $user)
+                            <tr wire:key="user-{{ $user->id }}" class="transition-colors hover:bg-gold-500/5">
 
-        <div class="border-t border-neutral-200 p-4 dark:border-neutral-700">
+                                <td class="px-5 py-4">
+                                    <div class="flex items-center gap-3">
+                                        <flux:avatar
+                                            :name="$user->name"
+                                            size="sm"
+                                            color="amber"
+                                            circle
+                                        />
+
+                                        <div class="min-w-0">
+                                            <div class="truncate font-medium text-zinc-100">
+                                                {{ $user->name }}
+                                            </div>
+                                            <div class="truncate text-xs text-zinc-500">
+                                                {{ $user->email }}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+
+                                <td class="px-5 py-4">
+                                    <div class="flex flex-wrap gap-1">
+                                        @forelse ($user->roles as $role)
+                                            <flux:badge color="amber" variant="soft" size="sm">
+                                                {{ $role->display_name }}
+                                            </flux:badge>
+                                        @empty
+                                            <flux:badge color="zinc" variant="soft" size="sm">
+                                                {{ __('Unassigned') }}
+                                            </flux:badge>
+                                        @endforelse
+                                    </div>
+                                </td>
+
+                                <td class="px-5 py-4 whitespace-nowrap text-zinc-500">
+                                    {{ $user->created_at->format('d M Y') }}
+                                </td>
+
+                                <td class="px-5 py-4 text-right">
+                                    @can('update', $user)
+                                        <flux:button
+                                            size="sm"
+                                            variant="ghost"
+                                            icon="pencil"
+                                            wire:click="startEditing({{ $user->id }})"
+                                        >
+                                            {{ __('Edit') }}
+                                        </flux:button>
+                                    @endcan
+                                </td>
+
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="4" class="px-5 py-14 text-center">
+                                    <div class="flex flex-col items-center gap-2">
+                                        <span class="flex size-10 items-center justify-center rounded-full border border-gold-500/30 bg-gold-500/10 text-gold-400">
+                                            <flux:icon name="users" variant="outline" />
+                                        </span>
+                                        <div class="font-medium text-zinc-300">
+                                            {{ __('No staff accounts found.') }}
+                                        </div>
+                                        <div class="text-sm text-zinc-500">
+                                            {{ __('Try a different search or filter.') }}
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforelse
+
+                    </tbody>
+
+                </table>
+            </div>
+        </flux:card.body>
+
+        <flux:card.footer>
             {{ $this->users->links() }}
-        </div>
-
-    </div>
+        </flux:card.footer>
+    </flux:card>
 
 </div>

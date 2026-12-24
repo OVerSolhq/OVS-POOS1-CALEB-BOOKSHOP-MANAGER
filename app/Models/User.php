@@ -61,14 +61,15 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             : $initials;
     }
 
+    /**
+     * @return BelongsToMany<Role, $this>
+     */
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(Role::class)
             ->withTimestamps();
     }
 
-
- 
     /**
      * Check whether the user has a specific role.
      */
@@ -119,7 +120,4 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             })
             ->exists();
     }
-
-        
-
 }

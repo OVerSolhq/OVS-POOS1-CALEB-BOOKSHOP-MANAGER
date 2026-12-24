@@ -30,6 +30,9 @@ class AuditLog extends Model
     /**
      * User who performed the action.
      */
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -37,6 +40,9 @@ class AuditLog extends Model
 
     /**
      * Record affected by the action.
+     */
+    /**
+     * @return MorphTo<Model, $this>
      */
     public function auditable(): MorphTo
     {
