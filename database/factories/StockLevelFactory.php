@@ -22,7 +22,8 @@ class StockLevelFactory extends Factory
         return [
             'product_id' => Product::factory(),
             'location_id' => Location::factory(),
-            'quantity' => 0,
+            'on_hand' => 0,
+            'reserved' => 0,
         ];
     }
 }

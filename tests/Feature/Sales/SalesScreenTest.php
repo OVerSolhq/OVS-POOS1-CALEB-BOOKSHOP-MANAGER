@@ -72,7 +72,8 @@ class SalesScreenTest extends TestCase
 
         $this->assertDatabaseHas('stock_levels', [
             'product_id' => $product->id,
-            'quantity' => 3,
+            'on_hand' => 3,
+            'reserved' => 0,
         ]);
     }
 

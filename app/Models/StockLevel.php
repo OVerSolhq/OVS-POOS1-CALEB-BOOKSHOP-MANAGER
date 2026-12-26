@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['product_id', 'location_id', 'quantity'])]
+#[Fillable(['product_id', 'location_id', 'on_hand', 'reserved'])]
 class StockLevel extends Model
 {
     /** @use HasFactory<StockLevelFactory> */
@@ -17,8 +17,21 @@ class StockLevel extends Model
     protected function casts(): array
     {
         return [
-            'quantity' => 'integer',
+            'on_hand' => 'integer',
+            'reserved' => 'integer',
         ];
+    }
+
+    /**
+     * The copies that may still be sold: on hand less the ones being held.
+     *
+     * A hold sets copies aside without taking them off the shelf, so the
+     * count a manager can see and the count the shop can sell are two
+     * different numbers.
+     */
+    public function available(): int
+    {
+        return (int) $this->on_hand - (int) $this->reserved;
     }
 
     /**

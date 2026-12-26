@@ -77,8 +77,9 @@ class Movements extends Component
     {
         return [
             'movements' => StockMovement::query()->count(),
-            'received' => (int) StockMovement::query()->where('quantity', '>', 0)->sum('quantity'),
-            'removed' => abs((int) StockMovement::query()->where('quantity', '<', 0)->sum('quantity')),
+            'received' => (int) StockMovement::query()->where('on_hand_delta', '>', 0)->sum('on_hand_delta'),
+            'removed' => abs((int) StockMovement::query()->where('on_hand_delta', '<', 0)->sum('on_hand_delta')),
+            'set_aside' => (int) StockMovement::query()->where('reserved_delta', '>', 0)->sum('reserved_delta'),
             'today' => StockMovement::query()->whereDate('created_at', today())->count(),
         ];
     }

@@ -21,7 +21,8 @@ use Tests\TestCase;
  * The rules the shelf must never break.
  *
  * A copy can only be sold once, a sale either happens in full or not at all,
- * and the ledger must always agree with the count on the shelf.
+ * the ledger must always agree with the count on the shelf, and a hold must
+ * never move the count the manager can see.
  */
 class InventoryIntegrityTest extends TestCase
 {
@@ -50,12 +51,17 @@ class InventoryIntegrityTest extends TestCase
         }
 
         $this->assertSame(0, Sale::query()->count());
-        $this->assertSame(5, $inventory->balance($ready, $location));
+        $this->assertSame(5, $inventory->onHand($ready, $location));
+        $this->assertSame(5, $inventory->available($ready, $location));
         $this->assertSame(0, StockMovement::query()->where('type', 'sale')->count());
         $this->assertSame(1, StockMovement::query()->where('type', 'receipt')->count());
         $this->assertSame(
-            $inventory->ledgerBalance($ready, $location),
-            $inventory->balance($ready, $location)
+            $inventory->ledgerOnHand($ready, $location),
+            $inventory->onHand($ready, $location)
+        );
+        $this->assertSame(
+            $inventory->ledgerAvailable($ready, $location),
+            $inventory->available($ready, $location)
         );
     }
 
@@ -84,10 +90,15 @@ class InventoryIntegrityTest extends TestCase
 
         $this->assertSame(1, $succeeded);
         $this->assertSame(1, Sale::query()->count());
-        $this->assertSame(0, $inventory->balance($product, $location));
+        $this->assertSame(0, $inventory->onHand($product, $location));
+        $this->assertSame(0, $inventory->available($product, $location));
         $this->assertSame(
-            $inventory->ledgerBalance($product, $location),
-            $inventory->balance($product, $location)
+            $inventory->ledgerOnHand($product, $location),
+            $inventory->onHand($product, $location)
+        );
+        $this->assertSame(
+            $inventory->ledgerAvailable($product, $location),
+            $inventory->available($product, $location)
         );
     }
 
@@ -126,11 +137,34 @@ class InventoryIntegrityTest extends TestCase
         $this->assertFalse($sold, 'A copy that is being held cannot be sold.');
         $this->assertSame(1, Reservation::query()->count());
         $this->assertSame(0, Sale::query()->count());
-        $this->assertSame(0, $inventory->balance($product, $location));
+
+        // The copy is still on the shelf, but it is spoken for.
+        $this->assertSame(1, $inventory->onHand($product, $location));
+        $this->assertSame(1, $inventory->reserved($product, $location));
+        $this->assertSame(0, $inventory->available($product, $location));
         $this->assertSame(
-            $inventory->ledgerBalance($product, $location),
-            $inventory->balance($product, $location)
+            $inventory->ledgerAvailable($product, $location),
+            $inventory->available($product, $location)
         );
+    }
+
+    public function test_a_hold_never_changes_what_the_manager_can_count(): void
+    {
+        $inventory = app(InventoryService::class);
+        $reservations = app(ReservationService::class);
+        $product = $this->pricedProduct();
+        $location = Location::factory()->create();
+
+        $inventory->receive($product, $location, 10);
+
+        $reservations->reserve($product, $location, 3);
+
+        // A physical count of the shelf still finds ten copies.
+        $this->assertSame(10, $inventory->onHand($product, $location));
+
+        // They are spoken for, so only seven can still be sold.
+        $this->assertSame(3, $inventory->reserved($product, $location));
+        $this->assertSame(7, $inventory->available($product, $location));
     }
 
     public function test_repeated_submission_with_the_same_key_books_the_sale_once(): void
@@ -155,7 +189,8 @@ class InventoryIntegrityTest extends TestCase
         $this->assertCount(1, array_unique($ids));
         $this->assertSame(1, Sale::query()->count());
         $this->assertSame(1, StockMovement::query()->where('type', 'sale')->count());
-        $this->assertSame(4, $inventory->balance($product, $location));
+        $this->assertSame(4, $inventory->onHand($product, $location));
+        $this->assertSame(4, $inventory->available($product, $location));
     }
 
     public function test_the_balance_after_chain_matches_the_balance(): void
@@ -177,7 +212,8 @@ class InventoryIntegrityTest extends TestCase
 
         $sales->refund($sale);
 
-        $running = 0;
+        $onHand = 0;
+        $reserved = 0;
 
         foreach (StockMovement::query()
             ->where('product_id', $product->id)
@@ -185,13 +221,17 @@ class InventoryIntegrityTest extends TestCase
             ->orderBy('id')
             ->get() as $movement
         ) {
-            $running += $movement->quantity;
+            $onHand += $movement->on_hand_delta;
+            $reserved += $movement->reserved_delta;
 
-            $this->assertSame($running, $movement->balance_after);
+            $this->assertSame($onHand, $movement->on_hand_after);
+            $this->assertSame($reserved, $movement->reserved_after);
         }
 
-        $this->assertSame($running, $inventory->balance($product, $location));
-        $this->assertSame(10, $running);
+        $this->assertSame($onHand, $inventory->onHand($product, $location));
+        $this->assertSame($reserved, $inventory->reserved($product, $location));
+        $this->assertSame(10, $onHand);
+        $this->assertSame(0, $reserved);
     }
 
     public function test_the_balance_never_goes_negative_under_a_storm_of_operations(): void
@@ -235,10 +275,20 @@ class InventoryIntegrityTest extends TestCase
                 // A refused operation must leave everything exactly as it was.
             }
 
-            $this->assertGreaterThanOrEqual(0, $inventory->balance($product, $location));
+            $this->assertGreaterThanOrEqual(0, $inventory->onHand($product, $location));
+            $this->assertGreaterThanOrEqual(0, $inventory->reserved($product, $location));
+            $this->assertGreaterThanOrEqual(0, $inventory->available($product, $location));
             $this->assertSame(
-                $inventory->ledgerBalance($product, $location),
-                $inventory->balance($product, $location)
+                $inventory->ledgerOnHand($product, $location),
+                $inventory->onHand($product, $location)
+            );
+            $this->assertSame(
+                $inventory->ledgerReserved($product, $location),
+                $inventory->reserved($product, $location)
+            );
+            $this->assertSame(
+                $inventory->ledgerAvailable($product, $location),
+                $inventory->available($product, $location)
             );
         }
     }

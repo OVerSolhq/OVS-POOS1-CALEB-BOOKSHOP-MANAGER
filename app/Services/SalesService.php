@@ -140,11 +140,11 @@ class SalesService
                 continue;
             }
 
-            $available = $balances[$product->id] ?? 0;
+            $available = $balances[$product->id]['available'] ?? 0;
 
             if ($available < $line['quantity']) {
                 throw ValidationException::withMessages([
-                    'items' => "Only {$available} cop".($available === 1 ? 'y' : 'ies')." of {$product->name} are on the shelf.",
+                    'items' => "Only {$available} cop".($available === 1 ? 'y' : 'ies')." of {$product->name} are available.",
                 ]);
             }
         }
@@ -193,7 +193,10 @@ class SalesService
             ]);
 
             if ($this->coversReservation($reservation, $product)) {
-                // The hold already took these copies off the shelf.
+                // The hold has already set these copies aside. Handing them over
+                // takes them off the shelf and closes the hold in one step.
+                $this->inventory->consume($product, $location, $line['quantity'], Sale::class, $sale->id);
+
                 continue;
             }
 
@@ -376,7 +379,7 @@ class SalesService
      * so two sales running at once can never lock each other out.
      *
      * @param  array<int, int>  $productIds
-     * @return array<int, int>
+     * @return array<int, array{on_hand: int, reserved: int, available: int}>
      */
     protected function lockStock(Location $location, array $productIds): array
     {
@@ -390,7 +393,11 @@ class SalesService
         $balances = [];
 
         foreach ($rows as $row) {
-            $balances[$row->product_id] = (int) $row->quantity;
+            $balances[$row->product_id] = [
+                'on_hand' => (int) $row->on_hand,
+                'reserved' => (int) $row->reserved,
+                'available' => (int) $row->on_hand - (int) $row->reserved,
+            ];
         }
 
         return $balances;

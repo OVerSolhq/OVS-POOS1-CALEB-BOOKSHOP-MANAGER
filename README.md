@@ -241,6 +241,14 @@ Read this before you change anything — the tests will hold you to it.
    it. Movements are immutable: the model throws if you try to update or
    delete one. Do not "fix" a count by editing history; write an adjustment.
 
+   **Three stock figures, never one.** `on_hand` is what is physically on the
+   shelf, `reserved` is what is spoken for by a live hold, and `available` is
+   `on_hand − reserved` — the only figure that may be sold. A hold moves
+   `reserved`, **not** `on_hand`: the copies are still there to be counted.
+   Every movement carries both dimensions (`on_hand_delta`,
+   `reserved_delta`) and the balances after them, and the tests assert that
+   all three agree with the ledger.
+
 2. **Money is integer minor units** (kobo for NGN). Never floats, never
    decimals in the database. Use `App\Support\Money` to parse and format.
 
@@ -280,7 +288,8 @@ Read this before you change anything — the tests will hold you to it.
 | --- | --- |
 | `File does not exist at path .../livewire/x.blade.php` | The Blade file is not where Livewire 4 expects it. Check rule 8. |
 | New classes have no effect | `npm run build` — the bundle is stale. |
-| "Only N copies are on the shelf" | The balance really is that low. Check the Stock ledger screen; do not work around it. |
+| "Only N copies are available" | Some copies are spoken for by a live hold. Look at the Set aside column on the Stock screen; those copies are still on the shelf. |
+| "Only N copies are on the shelf" | The count really is that low. Check the Stock ledger screen; do not work around it. |
 | `403` inside a Livewire action | The actor is missing the permission. The error surfaces confusingly as "Invalid Livewire snapshot structure". |
 | Cannot sign in | The account needs a role and a verified email. Use `manager:create`. |
 | Stale config, routes or views | `php artisan optimize:clear` |

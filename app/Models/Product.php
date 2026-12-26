@@ -80,12 +80,30 @@ class Product extends Model
     }
 
     /**
-     * Units on hand at the given location.
+     * Copies physically on the shelf at the given location.
      */
-    public function stockAt(Location $location): int
+    public function onHandAt(Location $location): int
     {
         return (int) ($this->stockLevels()
             ->where('location_id', $location->id)
-            ->value('quantity') ?? 0);
+            ->value('on_hand') ?? 0);
+    }
+
+    /**
+     * Copies set aside for customers at the given location.
+     */
+    public function reservedAt(Location $location): int
+    {
+        return (int) ($this->stockLevels()
+            ->where('location_id', $location->id)
+            ->value('reserved') ?? 0);
+    }
+
+    /**
+     * Copies that may still be sold at the given location.
+     */
+    public function availableAt(Location $location): int
+    {
+        return $this->onHandAt($location) - $this->reservedAt($location);
     }
 }

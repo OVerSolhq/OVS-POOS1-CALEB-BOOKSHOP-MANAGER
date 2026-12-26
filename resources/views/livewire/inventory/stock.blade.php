@@ -8,11 +8,11 @@
             </p>
 
             <h1 class="mt-3 font-display text-4xl leading-tight text-zinc-50 sm:text-5xl">
-                {{ __('Stock on hand') }}
+                {{ __('Stock') }}
             </h1>
 
             <p class="mt-4 max-w-xl text-sm leading-relaxed text-zinc-400">
-                {{ __('What is on the shelf, counted by branch. Every change is written to the ledger, so the count can always be traced.') }}
+                {{ __('What is on the shelf, what is spoken for, and what can still be sold, counted by branch. Every change is written to the ledger, so the count can always be traced.') }}
             </p>
         </div>
 
@@ -40,10 +40,10 @@
         <flux:card.body>
             @php
                 $summary = [
-                    ['label' => __('Copies on hand'), 'value' => $this->stats['units']],
+                    ['label' => __('Copies on hand'), 'value' => $this->stats['on_hand']],
+                    ['label' => __('Set aside'), 'value' => $this->stats['reserved']],
+                    ['label' => __('Available to sell'), 'value' => $this->stats['available']],
                     ['label' => __('Titles stocked'), 'value' => $this->stats['titles']],
-                    ['label' => __('Branches'), 'value' => $this->stats['locations']],
-                    ['label' => __('Movements today'), 'value' => $this->stats['today']],
                 ];
             @endphp
 
@@ -205,6 +205,8 @@
                             <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Title') }}</th>
                             <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Branch') }}</th>
                             <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('On hand') }}</th>
+                            <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Set aside') }}</th>
+                            <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Available') }}</th>
                             <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Actions') }}</th>
                         </tr>
                     </thead>
@@ -225,9 +227,17 @@
                                 </td>
 
                                 <td class="px-5 py-4 text-right">
-                                    <span class="font-display text-xl text-zinc-50">{{ number_format($level->quantity) }}</span>
+                                    <span class="font-display text-xl text-zinc-50">{{ number_format($level->on_hand) }}</span>
+                                </td>
 
-                                    @if ($level->quantity === 0)
+                                <td class="px-5 py-4 text-right text-zinc-400">
+                                    {{ number_format($level->reserved) }}
+                                </td>
+
+                                <td class="px-5 py-4 text-right">
+                                    <span class="font-display text-xl {{ $level->available() > 0 ? 'text-zinc-50' : 'text-red-400' }}">{{ number_format($level->available()) }}</span>
+
+                                    @if ($level->available() === 0)
                                         <flux:badge color="red" variant="soft" size="sm" class="ms-2">{{ __('Out of stock') }}</flux:badge>
                                     @endif
                                 </td>
@@ -246,7 +256,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" class="px-5 py-14 text-center">
+                                <td colspan="6" class="px-5 py-14 text-center">
                                     <div class="flex flex-col items-center gap-2">
                                         <span class="flex size-10 items-center justify-center rounded-full border border-gold-500/30 bg-gold-500/10 text-gold-400">
                                             <flux:icon name="archive-box" variant="outline" />
