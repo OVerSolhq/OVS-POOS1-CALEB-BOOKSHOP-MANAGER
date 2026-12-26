@@ -74,14 +74,15 @@ class InventoryScreenTest extends TestCase
         $this->assertDatabaseHas('stock_levels', [
             'product_id' => $product->id,
             'location_id' => $location->id,
-            'quantity' => 12,
+            'on_hand' => 12,
+            'reserved' => 0,
         ]);
 
         $this->assertDatabaseHas('stock_movements', [
             'product_id' => $product->id,
             'type' => 'receipt',
-            'quantity' => 12,
-            'balance_after' => 12,
+            'on_hand_delta' => 12,
+            'on_hand_after' => 12,
         ]);
     }
 
@@ -120,7 +121,7 @@ class InventoryScreenTest extends TestCase
 
         $this->assertDatabaseHas('stock_levels', [
             'product_id' => $product->id,
-            'quantity' => 2,
+            'on_hand' => 2,
         ]);
     }
 
@@ -167,7 +168,7 @@ class InventoryScreenTest extends TestCase
         $this->assertDatabaseHas('stock_levels', [
             'product_id' => $product->id,
             'location_id' => $location->id,
-            'quantity' => 4,
+            'on_hand' => 4,
         ]);
     }
 }

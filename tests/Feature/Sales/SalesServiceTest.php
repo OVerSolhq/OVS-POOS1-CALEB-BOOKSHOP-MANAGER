@@ -39,7 +39,8 @@ class SalesServiceTest extends TestCase
         $this->assertSame('completed', $sale->status);
         $this->assertSame('walk_in', $sale->channel);
         $this->assertSame('Amaka Obi', $sale->customer_name);
-        $this->assertSame(3, $inventory->balance($product, $location));
+        $this->assertSame(3, $inventory->onHand($product, $location));
+        $this->assertSame(3, $inventory->available($product, $location));
 
         $this->assertDatabaseHas('sale_items', [
             'sale_id' => $sale->id,
@@ -52,8 +53,9 @@ class SalesServiceTest extends TestCase
         $this->assertDatabaseHas('stock_movements', [
             'product_id' => $product->id,
             'type' => 'sale',
-            'quantity' => -2,
-            'balance_after' => 3,
+            'on_hand_delta' => -2,
+            'on_hand_after' => 3,
+            'reserved_delta' => 0,
         ]);
     }
 
@@ -80,7 +82,7 @@ class SalesServiceTest extends TestCase
         $this->assertSame(875000, $sale->total);
     }
 
-    public function test_a_sale_cannot_exceed_what_is_on_the_shelf(): void
+    public function test_a_sale_cannot_exceed_what_is_available(): void
     {
         $inventory = app(InventoryService::class);
         $sales = app(SalesService::class);
@@ -101,7 +103,7 @@ class SalesServiceTest extends TestCase
             // The refusal is the point of the test.
         }
 
-        $this->assertSame(2, $inventory->balance($product, $location));
+        $this->assertSame(2, $inventory->available($product, $location));
         $this->assertSame(0, Sale::query()->count());
         $this->assertSame(0, StockMovement::query()->where('type', 'sale')->count());
     }
@@ -125,7 +127,7 @@ class SalesServiceTest extends TestCase
             // The refusal is the point of the test.
         }
 
-        $this->assertSame(5, $inventory->balance($product, $location));
+        $this->assertSame(5, $inventory->available($product, $location));
         $this->assertSame(0, Sale::query()->count());
     }
 
@@ -147,7 +149,7 @@ class SalesServiceTest extends TestCase
 
         $this->assertSame($first->id, $second->id);
         $this->assertSame(1, Sale::query()->count());
-        $this->assertSame(3, $inventory->balance($product, $location));
+        $this->assertSame(3, $inventory->available($product, $location));
         $this->assertSame(1, StockMovement::query()->where('type', 'sale')->count());
     }
 
@@ -169,13 +171,14 @@ class SalesServiceTest extends TestCase
         $sales->refund($sale, 'The customer changed their mind.');
 
         $this->assertSame('refunded', $sale->refresh()->status);
-        $this->assertSame(5, $inventory->balance($product, $location));
+        $this->assertSame(5, $inventory->onHand($product, $location));
+        $this->assertSame(5, $inventory->available($product, $location));
 
         $this->assertDatabaseHas('stock_movements', [
             'product_id' => $product->id,
             'type' => 'sale_return',
-            'quantity' => 2,
-            'balance_after' => 5,
+            'on_hand_delta' => 2,
+            'on_hand_after' => 5,
         ]);
     }
 
@@ -198,7 +201,7 @@ class SalesServiceTest extends TestCase
 
         $this->assertSame('voided', $sale->refresh()->status);
         $this->assertNotNull($sale->refresh()->voided_at);
-        $this->assertSame(5, $inventory->balance($product, $location));
+        $this->assertSame(5, $inventory->available($product, $location));
     }
 
     public function test_a_sale_cannot_be_refunded_twice(): void
@@ -222,7 +225,7 @@ class SalesServiceTest extends TestCase
         $sales->refund($sale->refresh());
     }
 
-    public function test_a_sale_against_a_hold_does_not_move_the_stock_twice(): void
+    public function test_a_sale_against_a_hold_moves_the_copies_once(): void
     {
         $inventory = app(InventoryService::class);
         $reservations = app(ReservationService::class);
@@ -243,13 +246,24 @@ class SalesServiceTest extends TestCase
         $this->assertSame('fulfilled', $reservation->refresh()->status);
         $this->assertSame($sale->id, $reservation->refresh()->sale_id);
 
-        // The hold already took the copies off the shelf, so the balance stays put.
-        $this->assertSame(3, $inventory->balance($product, $location));
-        $this->assertSame(0, StockMovement::query()->where('type', 'sale')->count());
+        // The copies leave the shelf once, and the hold is closed with them.
+        $this->assertSame(3, $inventory->onHand($product, $location));
+        $this->assertSame(0, $inventory->reserved($product, $location));
+        $this->assertSame(3, $inventory->available($product, $location));
+
+        $this->assertSame(1, StockMovement::query()->where('type', 'sale')->count());
         $this->assertSame(1, StockMovement::query()->where('type', 'reservation_hold')->count());
+
+        $this->assertDatabaseHas('stock_movements', [
+            'product_id' => $product->id,
+            'type' => 'sale',
+            'on_hand_delta' => -2,
+            'reserved_delta' => -2,
+        ]);
+
         $this->assertSame(
-            $inventory->ledgerBalance($product, $location),
-            $inventory->balance($product, $location)
+            $inventory->ledgerAvailable($product, $location),
+            $inventory->available($product, $location)
         );
     }
 
@@ -290,8 +304,12 @@ class SalesServiceTest extends TestCase
         ]);
 
         $this->assertSame(
-            $inventory->ledgerBalance($product, $location),
-            $inventory->balance($product, $location)
+            $inventory->ledgerOnHand($product, $location),
+            $inventory->onHand($product, $location)
+        );
+        $this->assertSame(
+            $inventory->ledgerAvailable($product, $location),
+            $inventory->available($product, $location)
         );
     }
 
@@ -336,11 +354,13 @@ class SalesServiceTest extends TestCase
 
         $sales->refund($sale);
 
-        $this->assertSame(5, $inventory->balance($product, $location));
+        $this->assertSame(5, $inventory->onHand($product, $location));
+        $this->assertSame(0, $inventory->reserved($product, $location));
+        $this->assertSame(5, $inventory->available($product, $location));
         $this->assertSame('refunded', $reservation->refresh()->status);
         $this->assertSame(
-            $inventory->ledgerBalance($product, $location),
-            $inventory->balance($product, $location)
+            $inventory->ledgerAvailable($product, $location),
+            $inventory->available($product, $location)
         );
     }
 }

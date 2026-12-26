@@ -66,7 +66,8 @@ class ReservationScreenTest extends TestCase
 
         $this->assertDatabaseHas('stock_levels', [
             'product_id' => $product->id,
-            'quantity' => 3,
+            'on_hand' => 5,
+            'reserved' => 2,
         ]);
     }
 

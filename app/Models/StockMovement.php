@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use LogicException;
 
-#[Fillable(['product_id', 'location_id', 'type', 'quantity', 'balance_after', 'reference_type', 'reference_id', 'note', 'user_id'])]
+#[Fillable(['product_id', 'location_id', 'type', 'on_hand_delta', 'on_hand_after', 'reserved_delta', 'reserved_after', 'reference_type', 'reference_id', 'note', 'user_id'])]
 class StockMovement extends Model
 {
     /** @use HasFactory<StockMovementFactory> */
@@ -24,8 +24,10 @@ class StockMovement extends Model
     protected function casts(): array
     {
         return [
-            'quantity' => 'integer',
-            'balance_after' => 'integer',
+            'on_hand_delta' => 'integer',
+            'on_hand_after' => 'integer',
+            'reserved_delta' => 'integer',
+            'reserved_after' => 'integer',
             'created_at' => 'datetime',
         ];
     }
@@ -39,6 +41,22 @@ class StockMovement extends Model
         static::deleting(function (): void {
             throw new LogicException('Stock movements are immutable.');
         });
+    }
+
+    /**
+     * A readable name for the kind of movement.
+     */
+    public function typeLabel(): string
+    {
+        return ucfirst(str_replace('_', ' ', $this->type));
+    }
+
+    /**
+     * The copies that could still be sold once this movement was written.
+     */
+    public function availableAfter(): int
+    {
+        return (int) $this->on_hand_after - (int) $this->reserved_after;
     }
 
     /**

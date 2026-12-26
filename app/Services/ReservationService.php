@@ -28,9 +28,10 @@ class ReservationService
     /**
      * Set copies aside for a customer.
      *
-     * The copies leave the shelf the moment the hold is made, so a title
-     * that is spoken for cannot be sold twice. Releasing the hold puts them
-     * back, with a matching pair of ledger entries.
+     * The copies are set aside the moment the hold is made, so a title that
+     * is spoken for cannot be sold twice. They stay on the shelf but they stop
+     * being sellable, and releasing the hold puts them back on the market with
+     * a matching pair of ledger entries.
      *
      * @throws ValidationException
      */
@@ -78,7 +79,7 @@ class ReservationService
     }
 
     /**
-     * Release a hold early and put the copies back on the shelf.
+     * Release a hold early and put the copies back on the market.
      *
      * @throws ValidationException
      */
@@ -100,8 +101,8 @@ class ReservationService
     /**
      * Close a hold against a sale that has taken the copies.
      *
-     * The copies left the shelf when the hold was made, so there is nothing
-     * left to move: the sale simply takes them over.
+     * The sale has already taken the copies over and written that to the
+     * ledger, so all that is left here is to close the hold against it.
      *
      * @throws ValidationException
      */

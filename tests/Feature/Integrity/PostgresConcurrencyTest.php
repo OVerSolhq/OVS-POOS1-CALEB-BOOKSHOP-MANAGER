@@ -106,7 +106,7 @@ class PostgresConcurrencyTest extends TestCase
             }
 
             $this->assertTrue($refused, 'The sale should have waited for the lock and then given up.');
-            $this->assertSame(1, app(InventoryService::class)->balance($product, $location));
+            $this->assertSame(1, app(InventoryService::class)->available($product, $location));
             $this->assertSame(0, Sale::query()->where('location_id', $location->id)->count());
         } finally {
             $primary->statement('SET lock_timeout = default');
@@ -121,7 +121,7 @@ class PostgresConcurrencyTest extends TestCase
             ]);
 
             $this->assertSame('completed', $sale->status);
-            $this->assertSame(0, app(InventoryService::class)->balance($product, $location));
+            $this->assertSame(0, app(InventoryService::class)->available($product, $location));
         } finally {
             $this->cleanUp($product, $location);
         }

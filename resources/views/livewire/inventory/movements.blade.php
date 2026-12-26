@@ -37,7 +37,7 @@
                     ['label' => __('Movements'), 'value' => $this->stats['movements']],
                     ['label' => __('Copies added'), 'value' => $this->stats['received']],
                     ['label' => __('Copies removed'), 'value' => $this->stats['removed']],
-                    ['label' => __('Today'), 'value' => $this->stats['today']],
+                    ['label' => __('Copies set aside'), 'value' => $this->stats['set_aside']],
                 ];
             @endphp
 
@@ -94,10 +94,10 @@
                     <thead class="border-b border-zinc-900/10 bg-zinc-50/80 dark:border-white/10 dark:bg-white/5">
                         <tr>
                             <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Title') }}</th>
-                            <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Branch') }}</th>
                             <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Movement') }}</th>
-                            <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Change') }}</th>
-                            <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Balance') }}</th>
+                            <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('On hand') }}</th>
+                            <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Set aside') }}</th>
+                            <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Available') }}</th>
                             <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('When') }}</th>
                         </tr>
                     </thead>
@@ -120,28 +120,43 @@
                                 <td class="px-5 py-4">
                                     <div class="min-w-0">
                                         <div class="truncate font-medium text-zinc-100">{{ $movement->product->name }}</div>
-                                        <div class="truncate text-xs text-zinc-500">{{ $movement->product->sku }}</div>
+                                        <div class="flex items-center gap-2 text-xs text-zinc-500">
+                                            <span class="truncate">{{ $movement->product->sku }}</span>
+                                            <flux:badge color="zinc" variant="soft" size="sm">{{ $movement->location->name }}</flux:badge>
+                                        </div>
                                     </div>
                                 </td>
 
                                 <td class="px-5 py-4">
-                                    <flux:badge color="zinc" variant="soft" size="sm">{{ $movement->location->name }}</flux:badge>
-                                </td>
+                                    <flux:badge :color="$tone" variant="soft" size="sm">{{ $movement->typeLabel() }}</flux:badge>
 
-                                <td class="px-5 py-4">
-                                    <flux:badge :color="$tone" variant="soft" size="sm">{{ ucfirst($movement->type) }}</flux:badge>
+                                    @if ($movement->on_hand_delta !== 0)
+                                        <div class="mt-1 text-xs {{ $movement->on_hand_delta > 0 ? 'text-emerald-400' : 'text-red-400' }}">
+                                            {{ $movement->on_hand_delta > 0 ? '+'.$movement->on_hand_delta : $movement->on_hand_delta }} on hand
+                                        </div>
+                                    @endif
+
+                                    @if ($movement->reserved_delta !== 0)
+                                        <div class="mt-1 text-xs {{ $movement->reserved_delta > 0 ? 'text-violet-400' : 'text-teal-400' }}">
+                                            {{ $movement->reserved_delta > 0 ? '+'.$movement->reserved_delta : $movement->reserved_delta }} set aside
+                                        </div>
+                                    @endif
 
                                     @if ($movement->note)
                                         <div class="mt-1 max-w-xs truncate text-xs text-zinc-500">{{ $movement->note }}</div>
                                     @endif
                                 </td>
 
-                                <td class="px-5 py-4 text-right font-display text-lg {{ $movement->quantity >= 0 ? 'text-emerald-400' : 'text-red-400' }}">
-                                    {{ $movement->quantity > 0 ? '+'.$movement->quantity : $movement->quantity }}
+                                <td class="px-5 py-4 text-right text-zinc-300">
+                                    {{ number_format($movement->on_hand_after) }}
                                 </td>
 
                                 <td class="px-5 py-4 text-right text-zinc-300">
-                                    {{ number_format($movement->balance_after) }}
+                                    {{ number_format($movement->reserved_after) }}
+                                </td>
+
+                                <td class="px-5 py-4 text-right font-display text-lg text-zinc-50">
+                                    {{ number_format($movement->availableAfter()) }}
                                 </td>
 
                                 <td class="px-5 py-4 whitespace-nowrap text-zinc-500">

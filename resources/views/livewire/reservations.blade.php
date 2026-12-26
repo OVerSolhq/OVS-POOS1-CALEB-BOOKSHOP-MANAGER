@@ -12,7 +12,7 @@
             </h1>
 
             <p class="mt-4 max-w-xl text-sm leading-relaxed text-zinc-400">
-                {{ __('A reserved copy is taken off the shelf the moment the hold is made, so it cannot be sold twice. Let the hold go and it comes back.') }}
+                {{ __('A reserved copy is set aside the moment the hold is made, so it cannot be sold twice. It stays on the shelf but it stops being sellable, and letting the hold go makes it available again.') }}
             </p>
         </div>
 

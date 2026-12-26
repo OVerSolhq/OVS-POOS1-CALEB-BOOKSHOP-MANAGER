@@ -79,7 +79,7 @@ class Stock extends Component
             ->when($this->locationFilter !== '', function ($query) {
                 $query->where('location_id', $this->locationFilter);
             })
-            ->orderByDesc('quantity')
+            ->orderByDesc('on_hand')
             ->orderBy('product_id')
             ->paginate(15);
     }
@@ -90,8 +90,13 @@ class Stock extends Component
     #[Computed]
     public function stats(): array
     {
+        $onHand = (int) StockLevel::query()->sum('on_hand');
+        $reserved = (int) StockLevel::query()->sum('reserved');
+
         return [
-            'units' => (int) StockLevel::query()->sum('quantity'),
+            'on_hand' => $onHand,
+            'reserved' => $reserved,
+            'available' => $onHand - $reserved,
             'titles' => StockLevel::query()->distinct()->count('product_id'),
             'locations' => Location::query()->where('is_active', true)->count(),
             'today' => StockMovement::query()->whereDate('created_at', today())->count(),

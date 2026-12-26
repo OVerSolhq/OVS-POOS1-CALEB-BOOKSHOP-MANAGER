@@ -30,7 +30,7 @@ class SaleSeeder extends Seeder
                 continue;
             }
 
-            if ($product->stockAt($location) < $entry['quantity']) {
+            if ($product->availableAt($location) < $entry['quantity']) {
                 continue;
             }
 
