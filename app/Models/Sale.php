@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
-#[Fillable(['reference', 'channel', 'status', 'idempotency_key', 'location_id', 'customer_name', 'customer_phone', 'currency', 'subtotal', 'discount', 'tax', 'total', 'notes', 'user_id', 'completed_at', 'voided_at'])]
+#[Fillable(['reference', 'channel', 'status', 'idempotency_key', 'customer_name', 'customer_phone', 'currency', 'subtotal', 'discount', 'tax', 'total', 'notes', 'user_id', 'completed_at', 'voided_at'])]
 class Sale extends Model
 {
     /** @use HasFactory<SaleFactory> */
@@ -37,29 +37,11 @@ class Sale extends Model
     }
 
     /**
-     * @return BelongsTo<Location, $this>
-     */
-    public function location(): BelongsTo
-    {
-        return $this->belongsTo(Location::class);
-    }
-
-    /**
      * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
-    }
-
-    /**
-     * The holds this sale was booked against.
-     *
-     * @return HasMany<Reservation, $this>
-     */
-    public function reservations(): HasMany
-    {
-        return $this->hasMany(Reservation::class);
     }
 
     /**

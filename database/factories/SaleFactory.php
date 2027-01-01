@@ -2,7 +2,6 @@
 
 namespace Database\Factories;
 
-use App\Models\Location;
 use App\Models\Sale;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -23,7 +22,6 @@ class SaleFactory extends Factory
             'channel' => 'walk_in',
             'status' => 'pending',
             'idempotency_key' => fake()->unique()->uuid(),
-            'location_id' => Location::factory(),
             'customer_name' => fake()->name(),
             'customer_phone' => fake()->numerify('+234##########'),
             'currency' => 'NGN',

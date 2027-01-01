@@ -2,9 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\Location;
 use App\Models\Product;
-use App\Models\Reservation;
 use App\Models\Sale;
 use App\Models\StockLevel;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -22,7 +20,6 @@ class SalesService
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly InventoryService $inventory,
-        private readonly ReservationService $reservations,
     ) {}
 
     /**
@@ -39,7 +36,6 @@ class SalesService
      * @throws ValidationException
      */
     public function record(
-        Location $location,
         array $lines,
         string $channel = self::CHANNEL_WALK_IN,
         ?string $customerName = null,
@@ -48,7 +44,6 @@ class SalesService
         int $discount = 0,
         int $tax = 0,
         ?string $notes = null,
-        ?Reservation $reservation = null,
     ): Sale {
         $key = ($idempotencyKey !== null && $idempotencyKey !== '')
             ? $idempotencyKey
@@ -64,13 +59,13 @@ class SalesService
 
         if ($lines === []) {
             throw ValidationException::withMessages([
-                'items' => 'A sale needs at least one title.',
+                'items' => 'A sale needs at least one product.',
             ]);
         }
 
         try {
-            return DB::transaction(function () use ($location, $lines, $channel, $customerName, $customerPhone, $key, $discount, $tax, $notes, $reservation): Sale {
-                return $this->write($location, $lines, $channel, $customerName, $customerPhone, $key, $discount, $tax, $notes, $reservation);
+            return DB::transaction(function () use ($lines, $channel, $customerName, $customerPhone, $key, $discount, $tax, $notes): Sale {
+                return $this->write($lines, $channel, $customerName, $customerPhone, $key, $discount, $tax, $notes);
             });
         } catch (UniqueConstraintViolationException $exception) {
             $existing = Sale::query()->where('idempotency_key', $key)->first();
@@ -109,7 +104,6 @@ class SalesService
      * @param  array<int, array{product_id: int, quantity: int}>  $lines
      */
     protected function write(
-        Location $location,
         array $lines,
         string $channel,
         ?string $customerName,
@@ -118,7 +112,6 @@ class SalesService
         int $discount,
         int $tax,
         ?string $notes,
-        ?Reservation $reservation,
     ): Sale {
         if ($discount < 0 || $tax < 0) {
             throw ValidationException::withMessages([
@@ -129,16 +122,10 @@ class SalesService
         $products = $this->resolveProducts($lines);
         $prices = $this->resolvePrices($products);
 
-        $this->assertReservationFits($reservation, $lines, $location);
-
-        $balances = $this->lockStock($location, array_keys($products));
+        $balances = $this->lockStock(array_keys($products));
 
         foreach ($lines as $line) {
             $product = $products[$line['product_id']];
-
-            if ($this->coversReservation($reservation, $product)) {
-                continue;
-            }
 
             $available = $balances[$product->id]['available'] ?? 0;
 
@@ -166,7 +153,6 @@ class SalesService
             'channel' => $channel,
             'status' => 'completed',
             'idempotency_key' => $idempotencyKey,
-            'location_id' => $location->id,
             'customer_name' => $customerName,
             'customer_phone' => $customerPhone,
             'currency' => (string) config('app.currency', 'NGN'),
@@ -192,23 +178,11 @@ class SalesService
                 'line_total' => $unitPrice * $line['quantity'],
             ]);
 
-            if ($this->coversReservation($reservation, $product)) {
-                // The hold has already set these copies aside. Handing them over
-                // takes them off the shelf and closes the hold in one step.
-                $this->inventory->consume($product, $location, $line['quantity'], Sale::class, $sale->id);
-
-                continue;
-            }
-
-            $this->inventory->deduct($product, $location, $line['quantity'], Sale::class, $sale->id);
+            $this->inventory->deduct($product, $line['quantity'], Sale::class, $sale->id);
         }
 
         $sale->load('items');
         $sale->recalculateTotals();
-
-        if ($reservation instanceof Reservation) {
-            $this->reservations->fulfil($reservation, $sale);
-        }
 
         $this->audit->log('sale.recorded', $sale, [], [
             'reference' => $sale->reference,
@@ -235,7 +209,7 @@ class SalesService
         }
 
         return DB::transaction(function () use ($sale, $status, $event, $reason): Sale {
-            $sale->loadMissing(['items.product', 'location', 'reservations']);
+            $sale->loadMissing(['items.product']);
 
             foreach ($sale->items as $item) {
                 $product = $item->product;
@@ -246,7 +220,6 @@ class SalesService
 
                 $this->inventory->returnCopies(
                     $product,
-                    $sale->location,
                     $item->quantity,
                     Sale::class,
                     $sale->id,
@@ -260,11 +233,6 @@ class SalesService
                 'notes' => $this->appendReason($sale->notes, $reason),
             ])->save();
 
-            foreach ($sale->reservations as $reservation) {
-                // The hold was taken over by this sale, so it closes with it.
-                $reservation->forceFill(['status' => 'refunded'])->save();
-            }
-
             $this->audit->log($event, $sale, ['status' => 'completed'], [
                 'status' => $status,
                 'reason' => $reason,
@@ -275,7 +243,7 @@ class SalesService
     }
 
     /**
-     * Merge repeated titles and put the lines in a fixed order.
+     * Merge repeated products and put the lines in a fixed order.
      *
      * @param  array<int, array{product_id: int, quantity: int}>  $lines
      * @return array<int, array{product_id: int, quantity: int}>
@@ -292,7 +260,7 @@ class SalesService
 
             if ($productId <= 0 || $quantity <= 0) {
                 throw ValidationException::withMessages([
-                    'items' => 'Every line needs a title and at least one copy.',
+                    'items' => 'Every line needs a product and at least one copy.',
                 ]);
             }
 
@@ -311,7 +279,7 @@ class SalesService
     }
 
     /**
-     * The titles on the sale, in the order they were asked for.
+     * The products on the sale, in the order they were asked for.
      *
      * @param  array<int, array{product_id: int, quantity: int}>  $lines
      * @return array<int, Product>
@@ -331,7 +299,7 @@ class SalesService
 
             if (! $product instanceof Product) {
                 throw ValidationException::withMessages([
-                    'items' => 'One of the titles on this sale no longer exists.',
+                    'items' => 'One of the products on this sale no longer exists.',
                 ]);
             }
 
@@ -348,7 +316,7 @@ class SalesService
     }
 
     /**
-     * The price in force for every title on the sale, in minor units.
+     * The price in force for every product on the sale, in minor units.
      *
      * @param  array<int, Product>  $products
      * @return array<int, int>
@@ -375,16 +343,15 @@ class SalesService
     }
 
     /**
-     * Lock the stock rows for every title on the sale, lowest title first,
-     * so two sales running at once can never lock each other out.
+     * Lock the stock rows for every product on the sale, lowest product
+     * first, so two sales running at once can never lock each other out.
      *
      * @param  array<int, int>  $productIds
      * @return array<int, array{on_hand: int, reserved: int, available: int}>
      */
-    protected function lockStock(Location $location, array $productIds): array
+    protected function lockStock(array $productIds): array
     {
         $rows = StockLevel::query()
-            ->where('location_id', $location->id)
             ->whereIn('product_id', $productIds)
             ->orderBy('product_id')
             ->lockForUpdate()
@@ -401,55 +368,6 @@ class SalesService
         }
 
         return $balances;
-    }
-
-    /**
-     * A hold may only be sold on as a whole, for the copies it is holding.
-     *
-     * @param  array<int, array{product_id: int, quantity: int}>  $lines
-     *
-     * @throws ValidationException
-     */
-    protected function assertReservationFits(?Reservation $reservation, array $lines, Location $location): void
-    {
-        if (! $reservation instanceof Reservation) {
-            return;
-        }
-
-        if ($reservation->status !== 'active') {
-            throw ValidationException::withMessages([
-                'items' => 'That hold has already been closed.',
-            ]);
-        }
-
-        if ($reservation->location_id !== $location->id) {
-            throw ValidationException::withMessages([
-                'items' => 'That hold belongs to another branch.',
-            ]);
-        }
-
-        if (count($lines) !== 1) {
-            throw ValidationException::withMessages([
-                'items' => 'A sale against a hold can only carry the held title.',
-            ]);
-        }
-
-        $line = $lines[0];
-
-        if ($line['product_id'] !== $reservation->product_id || $line['quantity'] !== $reservation->quantity) {
-            throw ValidationException::withMessages([
-                'items' => 'A sale against a hold must be for exactly the copies being held.',
-            ]);
-        }
-    }
-
-    /**
-     * Is this title the one the hold is holding?
-     */
-    protected function coversReservation(?Reservation $reservation, Product $product): bool
-    {
-        return $reservation instanceof Reservation
-            && $reservation->product_id === $product->id;
     }
 
     /**

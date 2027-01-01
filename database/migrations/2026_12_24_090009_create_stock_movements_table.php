@@ -16,9 +16,6 @@ return new class extends Migration
             $table->foreignId('product_id')
                 ->constrained()
                 ->restrictOnDelete();
-            $table->foreignId('location_id')
-                ->constrained()
-                ->restrictOnDelete();
             $table->string('type');
             $table->integer('quantity');
             $table->integer('balance_after');
@@ -31,7 +28,7 @@ return new class extends Migration
                 ->nullOnDelete();
             $table->timestamp('created_at')->useCurrent();
 
-            $table->index(['product_id', 'location_id', 'id']);
+            $table->index(['product_id', 'id']);
             $table->index(['type', 'created_at']);
             $table->index(['reference_type', 'reference_id']);
         });

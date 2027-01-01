@@ -55,14 +55,6 @@ class Product extends Model
         return $this->hasMany(StockMovement::class);
     }
 
-    /**
-     * @return HasMany<Reservation, $this>
-     */
-    public function reservations(): HasMany
-    {
-        return $this->hasMany(Reservation::class);
-    }
-
     public function isArchived(): bool
     {
         return $this->status === 'archived';
@@ -80,30 +72,26 @@ class Product extends Model
     }
 
     /**
-     * Copies physically on the shelf at the given location.
+     * Copies physically on the shelf.
      */
-    public function onHandAt(Location $location): int
+    public function onHand(): int
     {
-        return (int) ($this->stockLevels()
-            ->where('location_id', $location->id)
-            ->value('on_hand') ?? 0);
+        return (int) ($this->stockLevels()->value('on_hand') ?? 0);
     }
 
     /**
-     * Copies set aside for customers at the given location.
+     * Copies set aside for customers.
      */
-    public function reservedAt(Location $location): int
+    public function reserved(): int
     {
-        return (int) ($this->stockLevels()
-            ->where('location_id', $location->id)
-            ->value('reserved') ?? 0);
+        return (int) ($this->stockLevels()->value('reserved') ?? 0);
     }
 
     /**
-     * Copies that may still be sold at the given location.
+     * Copies that may still be sold.
      */
-    public function availableAt(Location $location): int
+    public function available(): int
     {
-        return $this->onHandAt($location) - $this->reservedAt($location);
+        return $this->onHand() - $this->reserved();
     }
 }

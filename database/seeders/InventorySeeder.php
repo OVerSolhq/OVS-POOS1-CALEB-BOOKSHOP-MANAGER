@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Location;
 use App\Models\Product;
 use App\Models\StockLevel;
 use App\Services\InventoryService;
@@ -10,14 +9,13 @@ use Illuminate\Database\Seeder;
 
 /**
  * Opening stock for the demonstration catalogue. Safe to run more than once:
- * a title that already has a stock record is left alone.
+ * a product that already has a stock record is left alone.
  */
 class InventorySeeder extends Seeder
 {
     public function run(): void
     {
         $inventory = app(InventoryService::class);
-        $location = Location::query()->where('code', 'MAIN')->firstOrFail();
 
         $quantities = [
             'OVS-LIT-FIC-001' => 18,
@@ -41,14 +39,13 @@ class InventorySeeder extends Seeder
 
             $existing = StockLevel::query()
                 ->where('product_id', $product->id)
-                ->where('location_id', $location->id)
                 ->first();
 
             if ($existing) {
                 continue;
             }
 
-            $inventory->receive($product, $location, $quantity, 'Opening stock');
+            $inventory->receive($product, $quantity, 'Opening stock');
         }
     }
 }

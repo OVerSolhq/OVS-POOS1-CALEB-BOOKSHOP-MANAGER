@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Location;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Services\SalesService;
@@ -21,7 +20,6 @@ class SaleSeeder extends Seeder
         }
 
         $sales = app(SalesService::class);
-        $location = Location::query()->where('code', 'MAIN')->firstOrFail();
 
         foreach ($this->sales() as $entry) {
             $product = Product::query()->where('sku', $entry['sku'])->first();
@@ -30,12 +28,11 @@ class SaleSeeder extends Seeder
                 continue;
             }
 
-            if ($product->availableAt($location) < $entry['quantity']) {
+            if ($product->available() < $entry['quantity']) {
                 continue;
             }
 
             $sales->record(
-                $location,
                 [
                     ['product_id' => $product->id, 'quantity' => $entry['quantity']],
                 ],

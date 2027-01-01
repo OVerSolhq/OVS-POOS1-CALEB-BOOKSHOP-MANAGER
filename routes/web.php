@@ -5,7 +5,6 @@ use App\Livewire\Catalogue\Products;
 use App\Livewire\Dashboard;
 use App\Livewire\Inventory\Movements;
 use App\Livewire\Inventory\Stock;
-use App\Livewire\Reservations\Index;
 use App\Livewire\Sales\Index as SalesIndex;
 use Illuminate\Support\Facades\Route;
 
@@ -39,10 +38,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('/inventory/movements', Movements::class)
         ->middleware('can:viewMovements,App\Models\StockMovement')
         ->name('inventory.movements.index');
-
-    Route::livewire('/reservations', Index::class)
-        ->middleware('can:viewAny,App\Models\Reservation')
-        ->name('reservations.index');
 
     Route::livewire('/sales', SalesIndex::class)
         ->middleware('can:viewAny,App\Models\Sale')

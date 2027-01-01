@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Sales;
 
-use App\Models\Location;
 use App\Models\Product;
 use App\Models\ProductPrice;
 use App\Models\Sale;
@@ -31,11 +30,7 @@ class Index extends Component
 
     public string $channelFilter = '';
 
-    public string $locationFilter = '';
-
     public bool $showRecordForm = false;
-
-    public string $recordLocationId = '';
 
     public string $recordChannel = 'walk_in';
 
@@ -74,11 +69,6 @@ class Index extends Component
         $this->resetPage();
     }
 
-    public function updatedLocationFilter(): void
-    {
-        $this->resetPage();
-    }
-
     /**
      * @return LengthAwarePaginator<int, Sale>
      */
@@ -86,7 +76,7 @@ class Index extends Component
     public function sales()
     {
         return Sale::query()
-            ->with(['location', 'user', 'items'])
+            ->with(['user', 'items'])
             ->when($this->search, function ($query) {
                 $query->where(function ($q) {
                     $q->where('reference', 'like', '%'.$this->search.'%')
@@ -101,9 +91,6 @@ class Index extends Component
             })
             ->when($this->channelFilter !== '', function ($query) {
                 $query->where('channel', $this->channelFilter);
-            })
-            ->when($this->locationFilter !== '', function ($query) {
-                $query->where('location_id', $this->locationFilter);
             })
             ->latest('id')
             ->paginate(15);
@@ -130,7 +117,7 @@ class Index extends Component
     }
 
     /**
-     * The titles that can be sold, with the price in force.
+     * The products that can be sold, with the price in force.
      *
      * @return Collection<int, Product>
      */
@@ -145,19 +132,7 @@ class Index extends Component
     }
 
     /**
-     * @return Collection<int, Location>
-     */
-    #[Computed]
-    public function locations()
-    {
-        return Location::query()
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get();
-    }
-
-    /**
-     * The price in force for a title.
+     * The price in force for a product.
      */
     public function priceFor(int $productId): ?ProductPrice
     {
@@ -201,7 +176,6 @@ class Index extends Component
     {
         Gate::authorize('create', Sale::class);
 
-        $this->recordLocationId = $this->defaultLocationId();
         $this->recordChannel = 'walk_in';
         $this->basket = [['product_id' => '', 'quantity' => '']];
 
@@ -244,9 +218,8 @@ class Index extends Component
             Gate::authorize('create', Sale::class);
         }
 
-        /** @var array{recordLocationId: string, recordChannel: string, recordCustomer: string|null, recordPhone: string|null, recordDiscount: string|null, recordTax: string|null, recordNotes: string|null, basket: array<int, array{product_id: string, quantity: string}>} $validated */
+        /** @var array{recordChannel: string, recordCustomer: string|null, recordPhone: string|null, recordDiscount: string|null, recordTax: string|null, recordNotes: string|null, basket: array<int, array{product_id: string, quantity: string}>} $validated */
         $validated = $this->validate([
-            'recordLocationId' => ['required', 'integer', 'exists:locations,id'],
             'recordChannel' => ['required', 'in:walk_in,order'],
             'recordCustomer' => ['nullable', 'string', 'max:255'],
             'recordPhone' => ['nullable', 'string', 'max:40'],
@@ -269,7 +242,6 @@ class Index extends Component
 
         try {
             $sale = $sales->record(
-                Location::findOrFail((int) $validated['recordLocationId']),
                 $lines,
                 $channel,
                 $validated['recordCustomer'] !== '' ? $validated['recordCustomer'] : null,
@@ -288,7 +260,6 @@ class Index extends Component
         }
 
         $this->reset([
-            'recordLocationId',
             'recordChannel',
             'recordCustomer',
             'recordPhone',
@@ -345,16 +316,6 @@ class Index extends Component
         }
 
         session()->flash('status', 'Sale '.$sale->reference.' voided. The copies are back on the shelf.');
-    }
-
-    /**
-     * The first branch in the list, used as the starting point for a form.
-     */
-    protected function defaultLocationId(): string
-    {
-        $location = $this->locations()->first();
-
-        return $location === null ? '' : (string) $location->id;
     }
 
     /**

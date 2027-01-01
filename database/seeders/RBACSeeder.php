@@ -53,11 +53,6 @@ class RBACSeeder extends Seeder
             ['name' => 'inventory.adjust', 'display_name' => 'Adjust Stock', 'module' => 'Inventory'],
             ['name' => 'inventory.view_movements', 'display_name' => 'View Stock Movements', 'module' => 'Inventory'],
 
-            // Reservations
-            ['name' => 'reservations.view', 'display_name' => 'View Reservations', 'module' => 'Reservations'],
-            ['name' => 'reservations.create', 'display_name' => 'Reserve Stock', 'module' => 'Reservations'],
-            ['name' => 'reservations.release', 'display_name' => 'Release Reservations', 'module' => 'Reservations'],
-
             // Orders
             ['name' => 'orders.view', 'display_name' => 'View Orders', 'module' => 'Orders'],
             ['name' => 'orders.process', 'display_name' => 'Process Orders', 'module' => 'Orders'],
@@ -122,11 +117,6 @@ class RBACSeeder extends Seeder
                 'sales.refund',
                 'sales.void',
 
-                // Reservations
-                'reservations.view',
-                'reservations.create',
-                'reservations.release',
-
                 // Governance
                 'audit.view',
             ],
@@ -148,10 +138,6 @@ class RBACSeeder extends Seeder
                 // Sales
                 'sales.view',
                 'sales.record_walk_in',
-
-                // Reservations
-                'reservations.view',
-                'reservations.create',
             ],
 
             'technical_admin' => [
@@ -189,5 +175,23 @@ class RBACSeeder extends Seeder
             $role->permissions()->syncWithoutDetaching($permissions);
         }
 
+        // Permissions the shop no longer uses are removed, so the list
+        // stays the truth.
+        $this->pruneUnusedPermissions($permissions);
+    }
+
+    /**
+     * Drop permissions that are no longer defined and that no role holds.
+     *
+     * @param  array<int, array{name: string, display_name: string, module: string}>  $permissions
+     */
+    protected function pruneUnusedPermissions(array $permissions): void
+    {
+        $names = array_column($permissions, 'name');
+
+        Permission::query()
+            ->whereNotIn('name', $names)
+            ->whereDoesntHave('roles')
+            ->delete();
     }
 }

@@ -3,7 +3,6 @@
 namespace Tests\Feature\Sales;
 
 use App\Livewire\Sales\Index;
-use App\Models\Location;
 use App\Models\Product;
 use App\Models\ProductPrice;
 use App\Services\InventoryService;
@@ -44,19 +43,17 @@ class SalesScreenTest extends TestCase
         ]);
 
         $product = Product::factory()->create();
-        $location = Location::factory()->create();
 
         ProductPrice::factory()->create([
             'product_id' => $product->id,
             'amount' => 450000,
         ]);
 
-        app(InventoryService::class)->receive($product, $location, 5);
+        app(InventoryService::class)->receive($product, 5);
 
         Livewire::actingAs($actor)
             ->test(Index::class)
             ->call('startRecording')
-            ->set('recordLocationId', (string) $location->id)
             ->set('recordCustomer', 'Amaka Obi')
             ->set('basket', [
                 ['product_id' => (string) $product->id, 'quantity' => '2'],
@@ -95,13 +92,12 @@ class SalesScreenTest extends TestCase
         ]);
 
         $product = Product::factory()->create();
-        $location = Location::factory()->create();
 
         ProductPrice::factory()->create(['product_id' => $product->id]);
 
-        app(InventoryService::class)->receive($product, $location, 5);
+        app(InventoryService::class)->receive($product, 5);
 
-        $sale = app(SalesService::class)->record($location, [
+        $sale = app(SalesService::class)->record([
             ['product_id' => $product->id, 'quantity' => 2],
         ]);
 
@@ -121,13 +117,12 @@ class SalesScreenTest extends TestCase
         ]);
 
         $product = Product::factory()->create();
-        $location = Location::factory()->create();
 
         ProductPrice::factory()->create(['product_id' => $product->id]);
 
-        app(InventoryService::class)->receive($product, $location, 5);
+        app(InventoryService::class)->receive($product, 5);
 
-        $sale = app(SalesService::class)->record($location, [
+        $sale = app(SalesService::class)->record([
             ['product_id' => $product->id, 'quantity' => 2],
         ]);
 

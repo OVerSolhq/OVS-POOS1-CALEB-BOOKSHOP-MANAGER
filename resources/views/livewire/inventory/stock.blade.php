@@ -1,4 +1,4 @@
-<div class="flex flex-col gap-8">
+<div class="flex flex-col gap-6">
 
     {{-- Page heading --}}
     <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
@@ -12,7 +12,7 @@
             </h1>
 
             <p class="mt-4 max-w-xl text-sm leading-relaxed text-zinc-400">
-                {{ __('What is on the shelf, what is spoken for, and what can still be sold, counted by branch. Every change is written to the ledger, so the count can always be traced.') }}
+                {{ __('What is on the shelf. Every change is written to the ledger, so the count can always be traced.') }}
             </p>
         </div>
 
@@ -41,13 +41,12 @@
             @php
                 $summary = [
                     ['label' => __('Copies on hand'), 'value' => $this->stats['on_hand']],
-                    ['label' => __('Set aside'), 'value' => $this->stats['reserved']],
-                    ['label' => __('Available to sell'), 'value' => $this->stats['available']],
-                    ['label' => __('Titles stocked'), 'value' => $this->stats['titles']],
+                    ['label' => __('Products stocked'), 'value' => $this->stats['products']],
+                    ['label' => __('Movements today'), 'value' => $this->stats['today']],
                 ];
             @endphp
 
-            <dl class="grid grid-cols-2 divide-y divide-zinc-900/5 sm:grid-cols-4 sm:divide-x sm:divide-y-0 dark:divide-white/5">
+            <dl class="grid grid-cols-2 divide-y divide-zinc-900/5 sm:grid-cols-3 sm:divide-x sm:divide-y-0 dark:divide-white/5">
                 @foreach ($summary as $item)
                     <div class="px-4 py-5 sm:px-6">
                         <dt class="text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
@@ -93,18 +92,11 @@
             <flux:card.body>
                 <form wire:submit="receiveStock" class="flex flex-col gap-4">
 
-                    <div class="grid gap-4 sm:grid-cols-3">
-                        <flux:select wire:model="receiveProductId" label="Title" required>
-                            <flux:select.option value="">{{ __('Choose a title') }}</flux:select.option>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <flux:select wire:model="receiveProductId" label="Product" required>
+                            <flux:select.option value="">{{ __('Choose a product') }}</flux:select.option>
                             @foreach ($this->products as $product)
                                 <flux:select.option value="{{ $product->id }}">{{ $product->name }}</flux:select.option>
-                            @endforeach
-                        </flux:select>
-
-                        <flux:select wire:model="receiveLocationId" label="Branch" required>
-                            <flux:select.option value="">{{ __('Choose a branch') }}</flux:select.option>
-                            @foreach ($this->locations as $location)
-                                <flux:select.option value="{{ $location->id }}">{{ $location->name }}</flux:select.option>
                             @endforeach
                         </flux:select>
 
@@ -144,18 +136,11 @@
             <flux:card.body>
                 <form wire:submit="adjustStock" class="flex flex-col gap-4">
 
-                    <div class="grid gap-4 sm:grid-cols-3">
-                        <flux:select wire:model="adjustProductId" label="Title" required>
-                            <flux:select.option value="">{{ __('Choose a title') }}</flux:select.option>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <flux:select wire:model="adjustProductId" label="Product" required>
+                            <flux:select.option value="">{{ __('Choose a product') }}</flux:select.option>
                             @foreach ($this->products as $product)
                                 <flux:select.option value="{{ $product->id }}">{{ $product->name }}</flux:select.option>
-                            @endforeach
-                        </flux:select>
-
-                        <flux:select wire:model="adjustLocationId" label="Branch" required>
-                            <flux:select.option value="">{{ __('Choose a branch') }}</flux:select.option>
-                            @foreach ($this->locations as $location)
-                                <flux:select.option value="{{ $location->id }}">{{ $location->name }}</flux:select.option>
                             @endforeach
                         </flux:select>
 
@@ -181,16 +166,7 @@
     {{-- Filters --}}
     <div class="flex flex-col gap-3 sm:flex-row">
         <div class="flex-1">
-            <flux:input wire:model.live.debounce.300ms="search" placeholder="Search by title or stock code..." icon="magnifying-glass" />
-        </div>
-
-        <div class="sm:w-56">
-            <flux:select wire:model.live="locationFilter">
-                <flux:select.option value="">{{ __('All branches') }}</flux:select.option>
-                @foreach ($this->locations as $location)
-                    <flux:select.option value="{{ $location->id }}">{{ $location->name }}</flux:select.option>
-                @endforeach
-            </flux:select>
+            <flux:input wire:model.live.debounce.300ms="search" placeholder="Search by product name or stock code..." icon="magnifying-glass" />
         </div>
     </div>
 
@@ -202,11 +178,8 @@
 
                     <thead class="border-b border-zinc-900/10 bg-zinc-50/80 dark:border-white/10 dark:bg-white/5">
                         <tr>
-                            <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Title') }}</th>
-                            <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Branch') }}</th>
+                            <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Product') }}</th>
                             <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('On hand') }}</th>
-                            <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Set aside') }}</th>
-                            <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Available') }}</th>
                             <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Actions') }}</th>
                         </tr>
                     </thead>
@@ -222,22 +195,10 @@
                                     </div>
                                 </td>
 
-                                <td class="px-5 py-4">
-                                    <flux:badge color="zinc" variant="soft" size="sm">{{ $level->location->name }}</flux:badge>
-                                </td>
-
                                 <td class="px-5 py-4 text-right">
-                                    <span class="font-display text-xl text-zinc-50">{{ number_format($level->on_hand) }}</span>
-                                </td>
+                                    <span class="font-display text-xl {{ $level->on_hand > 0 ? 'text-zinc-50' : 'text-red-400' }}">{{ number_format($level->on_hand) }}</span>
 
-                                <td class="px-5 py-4 text-right text-zinc-400">
-                                    {{ number_format($level->reserved) }}
-                                </td>
-
-                                <td class="px-5 py-4 text-right">
-                                    <span class="font-display text-xl {{ $level->available() > 0 ? 'text-zinc-50' : 'text-red-400' }}">{{ number_format($level->available()) }}</span>
-
-                                    @if ($level->available() === 0)
+                                    @if ($level->on_hand === 0)
                                         <flux:badge color="red" variant="soft" size="sm" class="ms-2">{{ __('Out of stock') }}</flux:badge>
                                     @endif
                                 </td>
@@ -245,18 +206,18 @@
                                 <td class="px-5 py-4">
                                     <div class="flex items-center justify-end gap-1">
                                         @can('receive', App\Models\StockMovement::class)
-                                            <flux:button size="sm" variant="ghost" icon="arrow-down-tray" wire:click="startReceive({{ $level->product_id }}, {{ $level->location_id }})" aria-label="{{ __('Receive') }}" />
+                                            <flux:button size="sm" variant="ghost" icon="arrow-down-tray" wire:click="startReceive({{ $level->product_id }})" aria-label="{{ __('Receive') }}" />
                                         @endcan
 
                                         @can('adjust', App\Models\StockMovement::class)
-                                            <flux:button size="sm" variant="ghost" icon="scale" wire:click="startAdjust({{ $level->product_id }}, {{ $level->location_id }})" aria-label="{{ __('Adjust') }}" />
+                                            <flux:button size="sm" variant="ghost" icon="scale" wire:click="startAdjust({{ $level->product_id }})" aria-label="{{ __('Adjust') }}" />
                                         @endcan
                                     </div>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-5 py-14 text-center">
+                                <td colspan="3" class="px-5 py-14 text-center">
                                     <div class="flex flex-col items-center gap-2">
                                         <span class="flex size-10 items-center justify-center rounded-full border border-gold-500/30 bg-gold-500/10 text-gold-400">
                                             <flux:icon name="archive-box" variant="outline" />

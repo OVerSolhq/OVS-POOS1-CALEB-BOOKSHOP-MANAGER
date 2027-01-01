@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Location;
 use App\Models\Product;
 use App\Models\StockLevel;
 use App\Models\StockMovement;
@@ -19,10 +18,6 @@ class InventoryService
 
     public const TYPE_SALE = 'sale';
 
-    public const TYPE_RESERVATION_HOLD = 'reservation_hold';
-
-    public const TYPE_RESERVATION_RELEASE = 'reservation_release';
-
     public const TYPE_SALE_RETURN = 'sale_return';
 
     public function __construct(
@@ -30,11 +25,11 @@ class InventoryService
     ) {}
 
     /**
-     * Receive stock into a location.
+     * Receive stock into the shop.
      *
      * @throws ValidationException
      */
-    public function receive(Product $product, Location $location, int $quantity, ?string $note = null): StockMovement
+    public function receive(Product $product, int $quantity, ?string $note = null): StockMovement
     {
         if ($quantity <= 0) {
             throw ValidationException::withMessages([
@@ -42,7 +37,7 @@ class InventoryService
             ]);
         }
 
-        return $this->record($product, $location, self::TYPE_RECEIPT, $quantity, 0, $note);
+        return $this->record($product, self::TYPE_RECEIPT, $quantity, 0, $note);
     }
 
     /**
@@ -50,7 +45,7 @@ class InventoryService
      *
      * @throws ValidationException
      */
-    public function adjust(Product $product, Location $location, int $quantity, ?string $reason = null): StockMovement
+    public function adjust(Product $product, int $quantity, ?string $reason = null): StockMovement
     {
         if ($quantity === 0) {
             throw ValidationException::withMessages([
@@ -58,7 +53,7 @@ class InventoryService
             ]);
         }
 
-        return $this->record($product, $location, self::TYPE_ADJUSTMENT, $quantity, 0, $reason);
+        return $this->record($product, self::TYPE_ADJUSTMENT, $quantity, 0, $reason);
     }
 
     /**
@@ -68,7 +63,6 @@ class InventoryService
      */
     public function deduct(
         Product $product,
-        Location $location,
         int $quantity,
         ?string $referenceType = null,
         ?int $referenceId = null,
@@ -81,107 +75,9 @@ class InventoryService
 
         return $this->record(
             $product,
-            $location,
             self::TYPE_SALE,
             -$quantity,
             0,
-            null,
-            $referenceType,
-            $referenceId
-        );
-    }
-
-    /**
-     * Set copies aside for a customer.
-     *
-     * The copies stay on the shelf, so the count the manager can see does
-     * not move. They stop being sellable, so the reserved figure rises and
-     * the available figure falls.
-     *
-     * @throws ValidationException
-     */
-    public function hold(
-        Product $product,
-        Location $location,
-        int $quantity,
-        ?string $referenceType = null,
-        ?int $referenceId = null,
-    ): StockMovement {
-        if ($quantity <= 0) {
-            throw ValidationException::withMessages([
-                'quantity' => 'A hold must set aside at least one copy.',
-            ]);
-        }
-
-        return $this->record(
-            $product,
-            $location,
-            self::TYPE_RESERVATION_HOLD,
-            0,
-            $quantity,
-            null,
-            $referenceType,
-            $referenceId
-        );
-    }
-
-    /**
-     * Put held copies back on the market.
-     *
-     * @throws ValidationException
-     */
-    public function unhold(
-        Product $product,
-        Location $location,
-        int $quantity,
-        ?string $referenceType = null,
-        ?int $referenceId = null,
-    ): StockMovement {
-        if ($quantity <= 0) {
-            throw ValidationException::withMessages([
-                'quantity' => 'A hold must set aside at least one copy.',
-            ]);
-        }
-
-        return $this->record(
-            $product,
-            $location,
-            self::TYPE_RESERVATION_RELEASE,
-            0,
-            -$quantity,
-            null,
-            $referenceType,
-            $referenceId
-        );
-    }
-
-    /**
-     * Hand held copies over to a customer.
-     *
-     * The copies leave the shelf and stop being held, so on hand and
-     * reserved fall together and the available figure does not move.
-     *
-     * @throws ValidationException
-     */
-    public function consume(
-        Product $product,
-        Location $location,
-        int $quantity,
-        ?string $referenceType = null,
-        ?int $referenceId = null,
-    ): StockMovement {
-        if ($quantity <= 0) {
-            throw ValidationException::withMessages([
-                'quantity' => 'A sale must take at least one copy.',
-            ]);
-        }
-
-        return $this->record(
-            $product,
-            $location,
-            self::TYPE_SALE,
-            -$quantity,
-            -$quantity,
             null,
             $referenceType,
             $referenceId
@@ -195,7 +91,6 @@ class InventoryService
      */
     public function returnCopies(
         Product $product,
-        Location $location,
         int $quantity,
         ?string $referenceType = null,
         ?int $referenceId = null,
@@ -209,7 +104,6 @@ class InventoryService
 
         return $this->record(
             $product,
-            $location,
             self::TYPE_SALE_RETURN,
             $quantity,
             0,
@@ -220,77 +114,76 @@ class InventoryService
     }
 
     /**
-     * The copies physically on the shelf at a location.
+     * The copies physically on the shelf.
      */
-    public function onHand(Product $product, Location $location): int
+    public function onHand(Product $product): int
     {
         return (int) StockLevel::query()
             ->where('product_id', $product->id)
-            ->where('location_id', $location->id)
             ->value('on_hand');
     }
 
     /**
-     * The copies set aside for customers at a location.
+     * The copies set aside for customers.
+     *
+     * Nothing is set aside until the order desk arrives, but the figure
+     * is kept so the ledger does not have to be reshaped when it does.
      */
-    public function reserved(Product $product, Location $location): int
+    public function reserved(Product $product): int
     {
         return (int) StockLevel::query()
             ->where('product_id', $product->id)
-            ->where('location_id', $location->id)
             ->value('reserved');
     }
 
     /**
-     * The copies that may still be sold: on hand less the ones being held.
+     * The copies that may still be sold: on hand less the ones set aside.
      */
-    public function available(Product $product, Location $location): int
+    public function available(Product $product): int
     {
-        return $this->onHand($product, $location) - $this->reserved($product, $location);
+        return $this->onHand($product) - $this->reserved($product);
     }
 
     /**
-     * The sum of the ledger for a product at a location. This is the
-     * truth the materialised balances must always agree with.
+     * The sum of the ledger for a product. This is the truth the
+     * materialised balances must always agree with.
      */
-    public function ledgerOnHand(Product $product, Location $location): int
+    public function ledgerOnHand(Product $product): int
     {
         return (int) StockMovement::query()
             ->where('product_id', $product->id)
-            ->where('location_id', $location->id)
             ->sum('on_hand_delta');
     }
 
     /**
-     * The sum of the held copies recorded in the ledger for a product at
-     * a location.
+     * The sum of the set-aside copies recorded in the ledger for a product.
      */
-    public function ledgerReserved(Product $product, Location $location): int
+    public function ledgerReserved(Product $product): int
     {
         return (int) StockMovement::query()
             ->where('product_id', $product->id)
-            ->where('location_id', $location->id)
             ->sum('reserved_delta');
     }
 
     /**
-     * The copies the ledger says can still be sold: on hand less the ones
-     * being held.
+     * The copies the ledger says can still be sold.
      */
-    public function ledgerAvailable(Product $product, Location $location): int
+    public function ledgerAvailable(Product $product): int
     {
-        return $this->ledgerOnHand($product, $location) - $this->ledgerReserved($product, $location);
+        return $this->ledgerOnHand($product) - $this->ledgerReserved($product);
     }
 
     /**
      * Write a movement and move the balances with it, under a row lock so
      * that two people cannot spend the same copy twice.
      *
+     * The ledger keeps two figures: what is on the shelf and what is set
+     * aside. The second one is waiting for the order desk.
+     *
      * @throws ValidationException
      */
     protected function record(
         Product $product,
-        Location $location,
         string $type,
         int $onHandDelta,
         int $reservedDelta = 0,
@@ -298,8 +191,8 @@ class InventoryService
         ?string $referenceType = null,
         ?int $referenceId = null,
     ): StockMovement {
-        return DB::transaction(function () use ($product, $location, $type, $onHandDelta, $reservedDelta, $note, $referenceType, $referenceId): StockMovement {
-            $level = $this->lockLevel($product, $location);
+        return DB::transaction(function () use ($product, $type, $onHandDelta, $reservedDelta, $note, $referenceType, $referenceId): StockMovement {
+            $level = $this->lockLevel($product);
 
             $onHand = (int) $level->on_hand + $onHandDelta;
             $reserved = (int) $level->reserved + $reservedDelta;
@@ -312,7 +205,7 @@ class InventoryService
 
             if ($reserved < 0) {
                 throw ValidationException::withMessages([
-                    'quantity' => 'That hold is larger than the copies set aside.',
+                    'quantity' => 'More copies were set aside than are held back.',
                 ]);
             }
 
@@ -329,7 +222,6 @@ class InventoryService
 
             $movement = StockMovement::create([
                 'product_id' => $product->id,
-                'location_id' => $location->id,
                 'type' => $type,
                 'on_hand_delta' => $onHandDelta,
                 'on_hand_after' => $onHand,
@@ -342,7 +234,6 @@ class InventoryService
             ]);
 
             $this->audit->log('stock.'.$type, $product, [], [
-                'location_id' => $location->id,
                 'on_hand_change' => $onHandDelta,
                 'reserved_change' => $reservedDelta,
                 'on_hand_after' => $onHand,
@@ -356,19 +247,17 @@ class InventoryService
     }
 
     /**
-     * The balance row for a product at a location, locked for update.
+     * The balance row for a product, locked for update.
      */
-    protected function lockLevel(Product $product, Location $location): StockLevel
+    protected function lockLevel(Product $product): StockLevel
     {
         try {
             $level = StockLevel::query()->firstOrCreate([
                 'product_id' => $product->id,
-                'location_id' => $location->id,
             ], ['on_hand' => 0, 'reserved' => 0]);
         } catch (UniqueConstraintViolationException) {
             $level = StockLevel::query()
                 ->where('product_id', $product->id)
-                ->where('location_id', $location->id)
                 ->firstOrFail();
         }
 

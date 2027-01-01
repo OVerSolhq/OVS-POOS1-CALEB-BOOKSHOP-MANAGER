@@ -4,7 +4,6 @@ namespace Tests\Feature\Inventory;
 
 use App\Livewire\Inventory\Movements;
 use App\Livewire\Inventory\Stock;
-use App\Models\Location;
 use App\Models\Product;
 use App\Services\InventoryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -61,19 +60,16 @@ class InventoryScreenTest extends TestCase
         ]);
 
         $product = Product::factory()->create();
-        $location = Location::factory()->create();
 
         Livewire::actingAs($actor)
             ->test(Stock::class)
             ->set('receiveProductId', (string) $product->id)
-            ->set('receiveLocationId', (string) $location->id)
             ->set('receiveQuantity', '12')
             ->call('receiveStock')
             ->assertHasNoErrors();
 
         $this->assertDatabaseHas('stock_levels', [
             'product_id' => $product->id,
-            'location_id' => $location->id,
             'on_hand' => 12,
             'reserved' => 0,
         ]);
@@ -105,16 +101,13 @@ class InventoryScreenTest extends TestCase
         ]);
 
         $product = Product::factory()->create();
-        $location = Location::factory()->create();
 
         Livewire::actingAs($actor)
             ->test(Stock::class)
             ->set('receiveProductId', (string) $product->id)
-            ->set('receiveLocationId', (string) $location->id)
             ->set('receiveQuantity', '5')
             ->call('receiveStock')
             ->set('adjustProductId', (string) $product->id)
-            ->set('adjustLocationId', (string) $location->id)
             ->set('adjustQuantity', '-3')
             ->call('adjustStock')
             ->assertHasNoErrors();
@@ -142,9 +135,8 @@ class InventoryScreenTest extends TestCase
     {
         $actor = $this->actorWithPermissions(['inventory.view', 'inventory.view_movements']);
         $product = Product::factory()->create();
-        $location = Location::factory()->create();
 
-        app(InventoryService::class)->receive($product, $location, 5);
+        app(InventoryService::class)->receive($product, 5);
 
         Livewire::actingAs($actor)
             ->test(Movements::class)
@@ -156,18 +148,16 @@ class InventoryScreenTest extends TestCase
     {
         $actor = $this->actorWithPermissions(['inventory.view', 'inventory.receive']);
         $product = Product::factory()->create(['name' => 'Things Fall Apart']);
-        $location = Location::factory()->create(['name' => 'Main Store']);
 
         Livewire::actingAs($actor)
             ->test(Stock::class)
-            ->call('startReceive', $product->id, $location->id)
+            ->call('startReceive', $product->id)
             ->set('receiveQuantity', '4')
             ->call('receiveStock')
             ->assertHasNoErrors();
 
         $this->assertDatabaseHas('stock_levels', [
             'product_id' => $product->id,
-            'location_id' => $location->id,
             'on_hand' => 4,
         ]);
     }

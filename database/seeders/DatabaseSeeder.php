@@ -24,7 +24,9 @@ class DatabaseSeeder extends Seeder
 
         $this->call([
             RBACSeeder::class,
-            LocationSeeder::class,
+            CatalogueSeeder::class,
+            InventorySeeder::class,
+            SaleSeeder::class,
         ]);
     }
 }

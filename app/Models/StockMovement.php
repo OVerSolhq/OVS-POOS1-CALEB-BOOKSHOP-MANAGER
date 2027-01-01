@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use LogicException;
 
-#[Fillable(['product_id', 'location_id', 'type', 'on_hand_delta', 'on_hand_after', 'reserved_delta', 'reserved_after', 'reference_type', 'reference_id', 'note', 'user_id'])]
+#[Fillable(['product_id', 'type', 'on_hand_delta', 'on_hand_after', 'reserved_delta', 'reserved_after', 'reference_type', 'reference_id', 'note', 'user_id'])]
 class StockMovement extends Model
 {
     /** @use HasFactory<StockMovementFactory> */
@@ -68,14 +68,6 @@ class StockMovement extends Model
     }
 
     /**
-     * @return BelongsTo<Location, $this>
-     */
-    public function location(): BelongsTo
-    {
-        return $this->belongsTo(Location::class);
-    }
-
-    /**
      * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
@@ -84,7 +76,7 @@ class StockMovement extends Model
     }
 
     /**
-     * The sale or reservation this movement belongs to.
+     * The sale this movement belongs to.
      *
      * @return MorphTo<Model, $this>
      */
