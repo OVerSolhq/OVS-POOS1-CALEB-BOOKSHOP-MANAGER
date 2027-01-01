@@ -1,4 +1,4 @@
-<div class="flex flex-col gap-8">
+<div class="flex flex-col gap-6">
 
     {{-- Page heading --}}
     <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
@@ -12,7 +12,7 @@
             </h1>
 
             <p class="mt-4 max-w-xl text-sm leading-relaxed text-zinc-400">
-                {{ __('Every title on the shelves, with the price that is in force today. Setting a new price closes the old one and keeps it on the record.') }}
+                {{ __('Every product on the shelves, with the price in force today.') }}
             </p>
         </div>
 
@@ -34,7 +34,7 @@
         <flux:card.body>
             @php
                 $summary = [
-                    ['label' => __('Titles'), 'value' => $this->stats['total']],
+                    ['label' => __('Products'), 'value' => $this->stats['total']],
                     ['label' => __('On sale'), 'value' => $this->stats['active']],
                     ['label' => __('Archived'), 'value' => $this->stats['archived']],
                     ['label' => __('Awaiting price'), 'value' => $this->stats['unpriced']],
@@ -76,7 +76,7 @@
             <flux:card.header>
                 <div class="flex items-start justify-between gap-4">
                     <div>
-                        <flux:card.heading size="lg">{{ __('Add a title') }}</flux:card.heading>
+                        <flux:card.heading size="lg">{{ __('Add a product') }}</flux:card.heading>
                         <flux:card.subheading>{{ __('Give the book a stock code, a name and a shelf.') }}</flux:card.subheading>
                     </div>
 
@@ -90,7 +90,7 @@
                     <div class="grid gap-4 sm:grid-cols-2">
                         <flux:input wire:model="sku" label="Stock code" placeholder="BK-1042" required />
 
-                        <flux:input wire:model="name" label="Title" placeholder="The House at Riverton" required />
+                        <flux:input wire:model="name" label="Product name" placeholder="The House at Riverton" required />
                     </div>
 
                     <flux:select wire:model="categoryId" label="Category">
@@ -103,7 +103,7 @@
                     <flux:textarea wire:model="description" label="Description" rows="3" placeholder="A short note about this title." />
 
                     <flux:text size="sm" class="text-zinc-500">
-                        {{ __('A price can be set as soon as the title is on the record. Products without a price are flagged on the list.') }}
+                        {{ __('A price can be set as soon as the product is on the record. Products without a price are flagged on the list.') }}
                     </flux:text>
 
                     <div class="flex justify-end gap-2 pt-3">
@@ -112,7 +112,7 @@
                         </flux:button>
 
                         <flux:button type="submit" variant="primary">
-                            {{ __('Add title') }}
+                            {{ __('Add product') }}
                         </flux:button>
                     </div>
                 </form>
@@ -126,7 +126,7 @@
             <flux:card.header>
                 <div class="flex items-start justify-between gap-4">
                     <div>
-                        <flux:card.heading size="lg">{{ __('Edit title') }}</flux:card.heading>
+                        <flux:card.heading size="lg">{{ __('Edit product') }}</flux:card.heading>
                         <flux:card.subheading>{{ __('Correct the details held against this book.') }}</flux:card.subheading>
                     </div>
 
@@ -140,7 +140,7 @@
                     <div class="grid gap-4 sm:grid-cols-2">
                         <flux:input wire:model="editSku" label="Stock code" required />
 
-                        <flux:input wire:model="editName" label="Title" required />
+                        <flux:input wire:model="editName" label="Product name" required />
                     </div>
 
                     <flux:select wire:model="editCategoryId" label="Category">
@@ -223,7 +223,7 @@
                             @empty
                                 <tr>
                                     <td colspan="4" class="px-5 py-10 text-center text-sm text-zinc-500">
-                                        {{ __('This title has never been priced.') }}
+                                        {{ __('This product has never been priced.') }}
                                     </td>
                                 </tr>
                             @endforelse
@@ -257,7 +257,7 @@
     {{-- Filters --}}
     <div class="flex flex-col gap-3 sm:flex-row">
         <div class="flex-1">
-            <flux:input wire:model.live.debounce.300ms="search" placeholder="Search by title or stock code..." icon="magnifying-glass" />
+            <flux:input wire:model.live.debounce.300ms="search" placeholder="Search by product name or stock code..." icon="magnifying-glass" />
         </div>
 
         <div class="sm:w-56">
@@ -273,7 +273,7 @@
             <flux:select wire:model.live="statusFilter">
                 <flux:select.option value="active">{{ __('On sale') }}</flux:select.option>
                 <flux:select.option value="archived">{{ __('Archived') }}</flux:select.option>
-                <flux:select.option value="all">{{ __('All titles') }}</flux:select.option>
+                <flux:select.option value="all">{{ __('All products') }}</flux:select.option>
             </flux:select>
         </div>
     </div>
@@ -286,7 +286,7 @@
 
                     <thead class="border-b border-zinc-900/10 bg-zinc-50/80 dark:border-white/10 dark:bg-white/5">
                         <tr>
-                            <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Title') }}</th>
+                            <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Product') }}</th>
                             <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Category') }}</th>
                             <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Price in force') }}</th>
                             <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('State') }}</th>
@@ -362,7 +362,7 @@
                                         </span>
 
                                         <div class="font-medium text-zinc-300">
-                                            {{ __('No titles found.') }}
+                                            {{ __('No products found.') }}
                                         </div>
 
                                         <div class="text-sm text-zinc-500">

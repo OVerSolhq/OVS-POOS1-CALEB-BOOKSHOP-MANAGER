@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Inventory;
 
-use App\Models\Location;
 use App\Models\Product;
 use App\Models\StockLevel;
 use App\Models\StockMovement;
@@ -25,13 +24,9 @@ class Stock extends Component
 
     public string $search = '';
 
-    public string $locationFilter = '';
-
     public bool $showReceiveForm = false;
 
     public string $receiveProductId = '';
-
-    public string $receiveLocationId = '';
 
     public string $receiveQuantity = '';
 
@@ -40,8 +35,6 @@ class Stock extends Component
     public bool $showAdjustForm = false;
 
     public string $adjustProductId = '';
-
-    public string $adjustLocationId = '';
 
     public string $adjustQuantity = '';
 
@@ -57,11 +50,6 @@ class Stock extends Component
         $this->resetPage();
     }
 
-    public function updatedLocationFilter(): void
-    {
-        $this->resetPage();
-    }
-
     /**
      * @return LengthAwarePaginator<int, StockLevel>
      */
@@ -69,15 +57,12 @@ class Stock extends Component
     public function stockLevels()
     {
         return StockLevel::query()
-            ->with(['product', 'location'])
+            ->with('product')
             ->when($this->search, function ($query) {
                 $query->whereHas('product', function ($q) {
                     $q->where('name', 'like', '%'.$this->search.'%')
                         ->orWhere('sku', 'like', '%'.$this->search.'%');
                 });
-            })
-            ->when($this->locationFilter !== '', function ($query) {
-                $query->where('location_id', $this->locationFilter);
             })
             ->orderByDesc('on_hand')
             ->orderBy('product_id')
@@ -90,15 +75,9 @@ class Stock extends Component
     #[Computed]
     public function stats(): array
     {
-        $onHand = (int) StockLevel::query()->sum('on_hand');
-        $reserved = (int) StockLevel::query()->sum('reserved');
-
         return [
-            'on_hand' => $onHand,
-            'reserved' => $reserved,
-            'available' => $onHand - $reserved,
-            'titles' => StockLevel::query()->distinct()->count('product_id'),
-            'locations' => Location::query()->where('is_active', true)->count(),
+            'on_hand' => (int) StockLevel::query()->sum('on_hand'),
+            'products' => (int) StockLevel::query()->distinct()->count('product_id'),
             'today' => StockMovement::query()->whereDate('created_at', today())->count(),
         ];
     }
@@ -116,63 +95,38 @@ class Stock extends Component
     }
 
     /**
-     * @return Collection<int, Location>
+     * Open the receipt form, optionally for a product already on the shelf.
      */
-    #[Computed]
-    public function locations()
-    {
-        return Location::query()
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get();
-    }
-
-    /**
-     * Open the receipt form, optionally for a title already on the shelf.
-     */
-    public function startReceive(int $productId = 0, ?int $locationId = null): void
+    public function startReceive(int $productId = 0): void
     {
         Gate::authorize('receive', StockMovement::class);
 
         $this->receiveProductId = $productId > 0 ? (string) $productId : '';
-        $this->receiveLocationId = $locationId !== null ? (string) $locationId : $this->defaultLocationId();
 
         $this->resetValidation();
         $this->showReceiveForm = true;
     }
 
     /**
-     * Open the adjustment form, optionally for a title already on the shelf.
+     * Open the adjustment form, optionally for a product already on the shelf.
      */
-    public function startAdjust(int $productId = 0, ?int $locationId = null): void
+    public function startAdjust(int $productId = 0): void
     {
         Gate::authorize('adjust', StockMovement::class);
 
         $this->adjustProductId = $productId > 0 ? (string) $productId : '';
-        $this->adjustLocationId = $locationId !== null ? (string) $locationId : $this->defaultLocationId();
 
         $this->resetValidation();
         $this->showAdjustForm = true;
-    }
-
-    /**
-     * The first branch in the list, used as the starting point for a form.
-     */
-    protected function defaultLocationId(): string
-    {
-        $location = $this->locations()->first();
-
-        return $location === null ? '' : (string) $location->id;
     }
 
     public function receiveStock(InventoryService $inventory): void
     {
         Gate::authorize('receive', StockMovement::class);
 
-        /** @var array{receiveProductId: string, receiveLocationId: string, receiveQuantity: string, receiveNote: string|null} $validated */
+        /** @var array{receiveProductId: string, receiveQuantity: string, receiveNote: string|null} $validated */
         $validated = $this->validate([
             'receiveProductId' => ['required', 'integer', 'exists:products,id'],
-            'receiveLocationId' => ['required', 'integer', 'exists:locations,id'],
             'receiveQuantity' => ['required', 'integer', 'min:1'],
             'receiveNote' => ['nullable', 'string', 'max:255'],
         ]);
@@ -180,7 +134,6 @@ class Stock extends Component
         try {
             $inventory->receive(
                 Product::findOrFail((int) $validated['receiveProductId']),
-                Location::findOrFail((int) $validated['receiveLocationId']),
                 (int) $validated['receiveQuantity'],
                 $validated['receiveNote'],
             );
@@ -188,7 +141,7 @@ class Stock extends Component
             $this->fail('receiveQuantity', $exception);
         }
 
-        $this->reset(['receiveProductId', 'receiveLocationId', 'receiveQuantity', 'receiveNote']);
+        $this->reset(['receiveProductId', 'receiveQuantity', 'receiveNote']);
         $this->showReceiveForm = false;
         $this->resetPage();
 
@@ -199,10 +152,9 @@ class Stock extends Component
     {
         Gate::authorize('adjust', StockMovement::class);
 
-        /** @var array{adjustProductId: string, adjustLocationId: string, adjustQuantity: string, adjustReason: string|null} $validated */
+        /** @var array{adjustProductId: string, adjustQuantity: string, adjustReason: string|null} $validated */
         $validated = $this->validate([
             'adjustProductId' => ['required', 'integer', 'exists:products,id'],
-            'adjustLocationId' => ['required', 'integer', 'exists:locations,id'],
             'adjustQuantity' => ['required', 'string', 'regex:/^-?[1-9]\d*$/'],
             'adjustReason' => ['nullable', 'string', 'max:255'],
         ]);
@@ -210,7 +162,6 @@ class Stock extends Component
         try {
             $inventory->adjust(
                 Product::findOrFail((int) $validated['adjustProductId']),
-                Location::findOrFail((int) $validated['adjustLocationId']),
                 (int) $validated['adjustQuantity'],
                 $validated['adjustReason'],
             );
@@ -218,7 +169,7 @@ class Stock extends Component
             $this->fail('adjustQuantity', $exception);
         }
 
-        $this->reset(['adjustProductId', 'adjustLocationId', 'adjustQuantity', 'adjustReason']);
+        $this->reset(['adjustProductId', 'adjustQuantity', 'adjustReason']);
         $this->showAdjustForm = false;
         $this->resetPage();
 

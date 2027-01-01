@@ -1,4 +1,4 @@
-<div class="flex flex-col gap-8">
+<div class="flex flex-col gap-6">
 
     {{-- Page heading --}}
     <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
@@ -12,7 +12,7 @@
             </h1>
 
             <p class="mt-4 max-w-xl text-sm leading-relaxed text-zinc-400">
-                {{ __('One engine behind the counter and the order desk. Every sale takes its copies off the shelf and writes the movement to the ledger.') }}
+                {{ __('Every sale takes its copies off the shelf and writes the movement to the ledger.') }}
             </p>
         </div>
 
@@ -83,14 +83,7 @@
             <flux:card.body>
                 <form wire:submit="recordSale" class="flex flex-col gap-4">
 
-                    <div class="grid gap-4 sm:grid-cols-3">
-                        <flux:select wire:model="recordLocationId" label="Branch" required>
-                            <flux:select.option value="">{{ __('Choose a branch') }}</flux:select.option>
-                            @foreach ($this->locations as $location)
-                                <flux:select.option value="{{ $location->id }}">{{ $location->name }}</flux:select.option>
-                            @endforeach
-                        </flux:select>
-
+                    <div class="grid gap-4 sm:grid-cols-2">
                         <flux:select wire:model="recordChannel" label="Where it came from" required>
                             <flux:select.option value="walk_in">{{ __('Counter sale') }}</flux:select.option>
                             <flux:select.option value="order">{{ __('Customer order') }}</flux:select.option>
@@ -102,7 +95,7 @@
                     {{-- The basket --}}
                     <div class="flex flex-col gap-3">
                         <div class="grid grid-cols-12 items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">
-                            <div class="col-span-12 sm:col-span-6">{{ __('Title') }}</div>
+                            <div class="col-span-12 sm:col-span-6">{{ __('Product') }}</div>
                             <div class="col-span-6 sm:col-span-2">{{ __('Copies') }}</div>
                             <div class="col-span-6 sm:col-span-3">{{ __('Price') }}</div>
                             <div class="col-span-12 sm:col-span-1"></div>
@@ -116,7 +109,7 @@
                             <div wire:key="basket-{{ $index }}" class="grid grid-cols-12 items-end gap-2">
                                 <div class="col-span-12 sm:col-span-6">
                                     <flux:select wire:model.live="basket.{{ $index }}.product_id" required>
-                                        <flux:select.option value="">{{ __('Choose a title') }}</flux:select.option>
+                                        <flux:select.option value="">{{ __('Choose a product') }}</flux:select.option>
                                         @foreach ($this->products as $product)
                                             @php
                                                 $optionPrice = $product->currentPrice();
@@ -138,7 +131,7 @@
 
                                 <div class="col-span-12 flex justify-end pb-2 sm:col-span-1">
                                     @if (count($this->basket) > 1)
-                                        <flux:button size="sm" variant="ghost" icon="x-mark" square wire:click="removeLine({{ $index }})" aria-label="{{ __('Remove this title') }}" />
+                                        <flux:button size="sm" variant="ghost" icon="x-mark" square wire:click="removeLine({{ $index }})" aria-label="{{ __('Remove this product') }}" />
                                     @endif
                                 </div>
                             </div>
@@ -151,7 +144,7 @@
 
                     <div>
                         <flux:button size="sm" variant="ghost" icon="plus" wire:click="addLine">
-                            {{ __('Add another title') }}
+                            {{ __('Add another product') }}
                         </flux:button>
                     </div>
 
@@ -191,7 +184,7 @@
     {{-- Filters --}}
     <div class="flex flex-col gap-3 sm:flex-row">
         <div class="flex-1">
-            <flux:input wire:model.live.debounce.300ms="search" placeholder="Search by reference, customer or title..." icon="magnifying-glass" />
+            <flux:input wire:model.live.debounce.300ms="search" placeholder="Search by reference, customer or product..." icon="magnifying-glass" />
         </div>
 
         <div class="sm:w-44">
@@ -211,14 +204,6 @@
             </flux:select>
         </div>
 
-        <div class="sm:w-44">
-            <flux:select wire:model.live="locationFilter">
-                <flux:select.option value="">{{ __('All branches') }}</flux:select.option>
-                @foreach ($this->locations as $location)
-                    <flux:select.option value="{{ $location->id }}">{{ $location->name }}</flux:select.option>
-                @endforeach
-            </flux:select>
-        </div>
     </div>
 
     {{-- Sales --}}
@@ -265,7 +250,6 @@
                                     <flux:badge color="{{ $sale->channel === 'order' ? 'amber' : 'zinc' }}" variant="soft" size="sm">
                                         {{ $sale->channel === 'order' ? __('Order') : __('Counter') }}
                                     </flux:badge>
-                                    <div class="mt-1 text-xs text-zinc-500">{{ $sale->location->name }}</div>
                                 </td>
 
                                 <td class="px-5 py-4 text-right">

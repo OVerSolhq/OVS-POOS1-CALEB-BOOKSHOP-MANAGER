@@ -3,10 +3,9 @@
 namespace Tests\Feature\Integrity;
 
 use App\Models\AuditLog;
-use App\Models\Location;
 use App\Models\Product;
 use App\Models\ProductPrice;
-use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Services\InventoryService;
 use App\Services\SalesService;
 use Illuminate\Database\Connection;
@@ -54,14 +53,14 @@ class PostgresConcurrencyTest extends TestCase
 
     public function test_a_second_connection_cannot_take_a_lock_the_first_one_is_holding(): void
     {
-        [$product, $location] = $this->prepareStock(1);
+        $product = $this->prepareStock(1);
 
         $primary = DB::connection('pgsql_concurrency');
         $racer = $this->racer();
 
         try {
             $primary->beginTransaction();
-            $this->lockStockRow($product, $location, $primary);
+            $this->lockStockRow($product, $primary);
 
             $racer->statement("SET lock_timeout = '500ms'");
             $racer->beginTransaction();
@@ -69,7 +68,7 @@ class PostgresConcurrencyTest extends TestCase
             $blocked = false;
 
             try {
-                $this->lockStockRow($product, $location, $racer);
+                $this->lockStockRow($product, $racer);
             } catch (QueryException) {
                 $blocked = true;
             }
@@ -78,27 +77,27 @@ class PostgresConcurrencyTest extends TestCase
         } finally {
             $this->release($primary);
             $this->release($racer);
-            $this->cleanUp($product, $location);
+            $this->cleanUp($product);
         }
     }
 
     public function test_the_sale_waits_for_the_lock_instead_of_overselling(): void
     {
-        [$product, $location] = $this->prepareStock(1);
+        $product = $this->prepareStock(1);
 
         $primary = DB::connection('pgsql_concurrency');
         $racer = $this->racer();
 
         try {
             $racer->beginTransaction();
-            $this->lockStockRow($product, $location, $racer);
+            $this->lockStockRow($product, $racer);
 
             $primary->statement("SET lock_timeout = '2s'");
 
             $refused = false;
 
             try {
-                app(SalesService::class)->record($location, [
+                app(SalesService::class)->record([
                     ['product_id' => $product->id, 'quantity' => 1],
                 ]);
             } catch (QueryException) {
@@ -106,8 +105,8 @@ class PostgresConcurrencyTest extends TestCase
             }
 
             $this->assertTrue($refused, 'The sale should have waited for the lock and then given up.');
-            $this->assertSame(1, app(InventoryService::class)->available($product, $location));
-            $this->assertSame(0, Sale::query()->where('location_id', $location->id)->count());
+            $this->assertSame(1, app(InventoryService::class)->available($product));
+            $this->assertSame(0, SaleItem::query()->where('product_id', $product->id)->count());
         } finally {
             $primary->statement('SET lock_timeout = default');
             $this->release($primary);
@@ -116,14 +115,14 @@ class PostgresConcurrencyTest extends TestCase
 
         try {
             // With the lock released the very same sale goes through.
-            $sale = app(SalesService::class)->record($location, [
+            $sale = app(SalesService::class)->record([
                 ['product_id' => $product->id, 'quantity' => 1],
             ]);
 
             $this->assertSame('completed', $sale->status);
-            $this->assertSame(0, app(InventoryService::class)->available($product, $location));
+            $this->assertSame(0, app(InventoryService::class)->available($product));
         } finally {
-            $this->cleanUp($product, $location);
+            $this->cleanUp($product);
         }
     }
 
@@ -179,12 +178,11 @@ class PostgresConcurrencyTest extends TestCase
     /**
      * Take the lock on the stock row, the way the sales engine does.
      */
-    protected function lockStockRow(Product $product, Location $location, ?Connection $connection = null): void
+    protected function lockStockRow(Product $product, ?Connection $connection = null): void
     {
         ($connection ?? DB::connection())
             ->table('stock_levels')
             ->where('product_id', $product->id)
-            ->where('location_id', $location->id)
             ->lockForUpdate()
             ->first();
     }
@@ -200,17 +198,11 @@ class PostgresConcurrencyTest extends TestCase
     }
 
     /**
-     * A title with a price and a known number of copies on the shelf.
-     *
-     * @return array{0: Product, 1: Location}
+     * A product with a price and a known number of copies on the shelf.
      */
-    protected function prepareStock(int $quantity): array
+    protected function prepareStock(int $quantity): Product
     {
         $this->auditFloor = (int) (AuditLog::query()->max('id') ?? 0);
-
-        $location = Location::factory()->create([
-            'code' => 'RACE-'.Str::upper(Str::random(8)),
-        ]);
 
         $product = Product::factory()->create([
             'sku' => 'RACE-'.Str::upper(Str::random(10)),
@@ -221,28 +213,26 @@ class PostgresConcurrencyTest extends TestCase
             'amount' => 450000,
         ]);
 
-        app(InventoryService::class)->receive($product, $location, $quantity);
+        app(InventoryService::class)->receive($product, $quantity);
 
-        return [$product, $location];
+        return $product;
     }
 
     /**
      * Remove everything the test created.
      */
-    protected function cleanUp(Product $product, Location $location): void
+    protected function cleanUp(Product $product): void
     {
         $connection = DB::connection('pgsql_concurrency');
         $failures = [];
 
         $steps = [
-            'sale_items' => fn () => $this->deleteSaleItems($connection, $location->id),
-            'sales' => fn () => $connection->table('sales')->where('location_id', $location->id)->delete(),
-            'reservations' => fn () => $connection->table('reservations')->where('location_id', $location->id)->delete(),
-            'stock_movements' => fn () => $connection->table('stock_movements')->where('location_id', $location->id)->delete(),
-            'stock_levels' => fn () => $connection->table('stock_levels')->where('location_id', $location->id)->delete(),
+            'sale_items' => fn () => $connection->table('sale_items')->where('product_id', $product->id)->delete(),
+            'sales' => fn () => $connection->table('sales')->whereIn('id', $this->saleIds($connection, $product))->delete(),
+            'stock_movements' => fn () => $connection->table('stock_movements')->where('product_id', $product->id)->delete(),
+            'stock_levels' => fn () => $connection->table('stock_levels')->where('product_id', $product->id)->delete(),
             'product_prices' => fn () => $connection->table('product_prices')->where('product_id', $product->id)->delete(),
             'products' => fn () => $connection->table('products')->where('id', $product->id)->delete(),
-            'locations' => fn () => $connection->table('locations')->where('id', $location->id)->delete(),
             'audit_logs' => fn () => $connection->table('audit_logs')->where('id', '>', $this->auditFloor)->delete(),
         ];
 
@@ -260,16 +250,15 @@ class PostgresConcurrencyTest extends TestCase
     }
 
     /**
-     * Remove the lines of the sales this test made.
+     * The sales that carried the product.
+     *
+     * @return array<int, int>
      */
-    protected function deleteSaleItems(Connection $connection, int $locationId): int
+    protected function saleIds(Connection $connection, Product $product): array
     {
-        $saleIds = $connection->table('sales')->where('location_id', $locationId)->pluck('id');
-
-        if ($saleIds->isEmpty()) {
-            return 0;
-        }
-
-        return $connection->table('sale_items')->whereIn('sale_id', $saleIds)->delete();
+        return $connection->table('sale_items')
+            ->where('product_id', $product->id)
+            ->pluck('sale_id')
+            ->all();
     }
 }

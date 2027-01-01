@@ -1,8 +1,8 @@
 # Specification Alignment & Next Steps
 
 **Project:** Caleb University Bookshop Management System (OVS-P001)  
-**Date:** 24 December 2026  
-**Build under review:** `feature/custom-rbac` @ `18d5f0d`  
+**Date:** 24 December 2026 · updated 1 January 2027  
+**Build under review:** `feature/custom-rbac` @ `fbad5de` + the Phase 3 corrections of 1 January 2027  
 **Specification source:** Notion — `O’VerSol HQ / Company dashboard / Project Tracker / Caleb University Bookshop Management System`
 
 ---
@@ -35,7 +35,7 @@ Notion holds the authoritative design set. Everything below was read directly fr
 
 ## 2. Verdict
 
-Phases 1 and 2 of the approved roadmap are built and green, and the one load-bearing semantic divergence (D1) has since been closed. The build is **architecturally aligned** with the specification on its core ideas — one shared inventory source, a two-dimensional ledger, concurrency-safe reservation and sale, idempotency, and least-privilege RBAC — but it still omits **every Phase 3+ surface**.
+Phases 1 and 2 of the approved roadmap are built and green. The one load-bearing semantic divergence (D1) was closed on 26 December 2026 by adopting the spec's on-hand / reserved / available split. The build is **architecturally aligned** with the specification on its core ideas — one shared inventory source, a two-dimensional ledger, concurrency-safe sale, idempotency, and least-privilege RBAC — but it still omits **every Phase 3+ surface**.
 
 The approved seven-phase roadmap puts us at the end of Phase 2. **Phase 3 — Student Portal & Online Ordering is next.**
 
@@ -46,14 +46,14 @@ The approved seven-phase roadmap puts us at the end of Phase 2. **Phase 3 — St
 | Specification requirement | Our implementation |
 |---|---|
 | "Online and walk-in sales use one inventory source" (WM04) | One `SalesService` + one `InventoryService`; `sales.channel` = `walk_in` \| `order` |
-| "All reservation creation, confirmation, cancellation and expiry operations must be concurrency-safe and atomic" (WM01) | `DB::transaction` + `SELECT … FOR UPDATE` on the stock row, locked in ascending product order |
+| "All reservation creation, confirmation, cancellation and expiry operations must be concurrency-safe and atomic" (WM01) | `DB::transaction` + `SELECT … FOR UPDATE` on the stock row, locked in ascending product order — the same discipline the sales engine uses |
 | "the same successful payment must not create duplicate sales…" (F-08) | Unique `sales.idempotency_key`; a repeat request returns the existing sale |
-| "Expired or cancelled reservations must be released exactly once" (WM01) | `release()` / `expire()` are guarded on `status = active`; `php artisan reservations:expire` |
+| "Expired or cancelled reservations must be released exactly once" (WM01) | Deferred with the hold feature (see D1). The split that makes it possible is already in the ledger; the release path returns with the order desk. |
 | "The quantity update and stock-motion record should be committed consistently so the ledger and balance do not diverge" (WM04) | Immutable `stock_movements` ledger is the source of truth; `Σ movements = balance` asserted in `InventoryIntegrityTest` |
 | "Preserve the original receipt and subsequent adjustment as separate attributable stock movements" (WM04) | `receive()` writes a `receipt`; `adjust()` writes a separate `adjustment` with reason |
 | "The system should perform the arithmetic; the manager should not have to calculate and re-enter the final balance" (WM04) | `adjust()` takes a signed delta |
-| "Record reservation creation, confirmation, cancellation/expiry, stock movement, staff account and relevant timestamps" (WM01) | `AuditLogger` writes every movement, hold, sale, refund and void |
-| Three production roles: manager / operational staff / technical administrator (WM07, Role-Permission Matrix) | `manager`, `staff`, `technical_admin`; 26 permissions across 7 modules |
+| "Record reservation creation, confirmation, cancellation/expiry, stock movement, staff account and relevant timestamps" (WM01) | `AuditLogger` writes every movement, sale, refund and void; the hold events return with the order desk |
+| Three production roles: manager / operational staff / technical administrator (WM07, Role-Permission Matrix) | `manager`, `staff`, `technical_admin`; 23 permissions across 6 modules |
 | "Technical administration should be segregated from unrestricted access to customer, payment and uploaded-file content" (WM07) | Permissions are per-resource, not per-role-superuser; no technical-admin payment or file access exists |
 | "Multiple staff accounts are supported; each staff member should use an individual account" (WM07) | Individual user accounts, per-user role assignment, `email_verified_at` enforcement |
 | Stock must never go negative | `InventoryService::record()` refuses a negative balance |
@@ -62,7 +62,7 @@ The approved seven-phase roadmap puts us at the end of Phase 2. **Phase 3 — St
 
 ## 4. Where we diverged, and what is still missing
 
-### D1 — A hold must NOT deduct on-hand stock (Severity: **High**) — **RESOLVED 26 December 2026**
+### D1 — A hold must NOT deduct on-hand stock (Severity: **High**) — **SPLIT ADOPTED 26 December 2026 · HOLDS WITHDRAWN 1 January 2027**
 
 WM01, WM01A and WM04 agree, and MVP §2.2 makes it a display requirement:
 
@@ -85,6 +85,8 @@ Every ledger row now carries both dimensions (`on_hand_delta`, `on_hand_after`, 
 Migration `2026_12_26_090011_split_stock_into_on_hand_reserved_and_available` rebuilt the existing ledger without losing anything: total available is unchanged at 104, and the live database verifies with **0 mismatches** — `Σ on_hand_delta = on_hand`, `Σ reserved_delta = reserved`, and `reserved` equals the sum of the live holds.
 
 Consequences closed: FR-073's physical count now compares against the number the manager can actually see, and low-stock alerting can use available stock as WM04 requires.
+
+**The hold feature itself was withdrawn on 1 January 2027.** The client confirmed the shop runs a single store with no holds for now, so the reservations screen, the `reservations` table and the `reservations.*` permissions were removed, and the Stock screen shows one figure again. The two-dimensional split was deliberately kept: `stock_levels.reserved` and the `reserved_delta` / `reserved_after` ledger columns are still there, dormant at zero, so the order desk in Phase 3 can be switched on without reshaping the ledger. The branch concept went at the same time — `locations` and every `location_id` column are gone, and a product now has a single balance.
 
 ### D2 — No `orders` entity or order lifecycle (Severity: **High**, this is Phase 3)
 
@@ -138,10 +140,10 @@ Recommended order, gate by gate, matching how Phases 1 and 2 were delivered:
 
 | Gate | Work | Notes |
 |---|---|---|
-| 3.0 | **Resolve D1.** Split the stock model into on-hand + reserved, expose available. | **Done 26 December 2026.** Migration `2026_12_26_090011`, two-dimensional ledger, three-figure UI, 168 tests green. |
+| 3.0 | **Resolve D1.** Split the stock model into on-hand + reserved, expose available. | **Done 26 December 2026.** Migration `2026_12_26_090011`, two-dimensional ledger, three-figure UI, 168 tests green. *Holds withdrawn and branches removed 1 January 2027 — the split stays, dormant, and the Stock screen shows one figure again.* |
 | 3.1 | **`orders` table + states.** `pending`, `unpaid`, `paid_awaiting_collection`, `collected`, `forfeited`, `closed`, `disputed`, `unverified`, plus reference, collection staff account and timestamp. | The three existing `orders.*` permissions map directly onto this. |
 | 3.2 | **Guest student portal.** Public catalogue, cart, checkout, order reference. | No login. Guest session only. |
-| 3.3 | **Order ↔ reservation.** An order creates an active reservation; the reservation converts to a sale exactly once. | Reuse `ReservationService`; do not build a second hold path. |
+| 3.3 | **Order ↔ hold.** An order sets copies aside; the hold converts to a sale exactly once. | Build on the `reserved` dimension that is already in the ledger; do not build a second hold path. |
 | 3.4 | **Order desk.** Staff queue, prepare, mark collected, exception flags. | Uses `orders.view` / `orders.process` / `orders.collect`. |
 | 3.5 | **Expiry and the 48-hour timer.** Reservation expiry exists; add forfeiture. | Payment verification lands in Phase 4, so the paid path needs a deliberate demo payment state. |
 | 3.6 | **Integrity suite for Phase 3.** | Mirror the Phase 2 approach: whole-operation rollback, one-winner on the last copy, order/hold conversion exactly once, no oversell across channels. |
@@ -166,7 +168,7 @@ End-to-end validation, security / payment / inventory / file / notification test
 
 ## 6. Decisions the team needs to make
 
-1. **D1 semantics** — adopt the spec's on-hand / reserved / available split, or keep the current ledger and document the divergence? Everything in Phase 3 depends on this.
+1. **D1 semantics — decided.** The spec's on-hand / reserved / available split was adopted on 26 December 2026 and the ledger still carries it. The hold feature was withdrawn on 1 January 2027 while the shop runs a single store with no holds; Phase 3 switches it back on.
 2. **Reservation durations** — the spec leaves both the online-checkout and the walk-in duration TBD. Pick demo values and label them as working assumptions.
 3. **Which demo values to fix now** — unpaid print-job payment window, abandoned-submission inactivity period, and the "one day" interpretation (24 hours vs next calendar day) are all still TBD in the spec. They can stay open until Phase 5 if we prefer.
 4. **Who may create staff accounts** — WM07 §7 Q1–Q3 is unresolved (manager, administrator, or both). Our RBAC already works; the matrix just needs the boundary written down.

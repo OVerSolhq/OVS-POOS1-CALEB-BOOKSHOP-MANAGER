@@ -11,8 +11,9 @@ return new class extends Migration
      * Split the single stock balance into the three quantities the workflow
      * models ask for: on hand, reserved and available.
      *
-     * A hold now moves the reserved figure instead of the physical count, so
-     * the shelf still shows what the manager can actually see.
+     * The reserved figure waits for the order desk. Until then it stays at
+     * zero, but the ledger is written with both dimensions from the start so
+     * the split never has to be reshaped.
      */
     public function up(): void
     {
@@ -65,52 +66,41 @@ return new class extends Migration
 
     /**
      * Older sales took their copies out of the balance without ever writing
-     * a movement of their own. Give those holds the entry they are owed.
+     * a movement of their own. Give those sales the entry they are owed.
      */
     protected function insertConsumptions(): void
     {
-        $reservations = DB::table('reservations')
-            ->whereIn('status', ['fulfilled', 'refunded'])
-            ->whereNotNull('sale_id')
-            ->get();
+        $sales = DB::table('sales')->orderBy('id')->get();
 
-        foreach ($reservations as $reservation) {
-            $item = DB::table('sale_items')
-                ->where('sale_id', $reservation->sale_id)
-                ->where('product_id', $reservation->product_id)
-                ->first();
+        foreach ($sales as $sale) {
+            $items = DB::table('sale_items')->where('sale_id', $sale->id)->get();
 
-            if ($item === null) {
-                continue;
+            foreach ($items as $item) {
+                $written = DB::table('stock_movements')
+                    ->where('type', 'sale')
+                    ->where('reference_type', 'App\\Models\\Sale')
+                    ->where('reference_id', $sale->id)
+                    ->where('product_id', $item->product_id)
+                    ->exists();
+
+                if ($written) {
+                    continue;
+                }
+
+                DB::table('stock_movements')->insert([
+                    'product_id' => $item->product_id,
+                    'type' => 'sale',
+                    'on_hand_delta' => -1 * (int) $item->quantity,
+                    'on_hand_after' => 0,
+                    'reserved_delta' => 0,
+                    'reserved_after' => 0,
+                    'reference_type' => 'App\\Models\\Sale',
+                    'reference_id' => $sale->id,
+                    'note' => 'The copies were taken when the sale was booked.',
+                    'user_id' => $sale->user_id ?? null,
+                    'created_at' => $sale->completed_at ?? now(),
+                ]);
             }
-
-            $written = DB::table('stock_movements')
-                ->where('type', 'sale')
-                ->where('reference_type', 'App\\Models\\Sale')
-                ->where('reference_id', $reservation->sale_id)
-                ->where('product_id', $reservation->product_id)
-                ->exists();
-
-            if ($written) {
-                continue;
-            }
-
-            $sale = DB::table('sales')->where('id', $reservation->sale_id)->first();
-
-            DB::table('stock_movements')->insert([
-                'product_id' => $reservation->product_id,
-                'location_id' => $reservation->location_id,
-                'type' => 'sale',
-                'on_hand_delta' => -1 * (int) $item->quantity,
-                'on_hand_after' => 0,
-                'reserved_delta' => -1 * (int) $item->quantity,
-                'reserved_after' => 0,
-                'reference_type' => 'App\\Models\\Sale',
-                'reference_id' => $reservation->sale_id,
-                'note' => 'The hold was handed over with the sale.',
-                'user_id' => $sale->user_id ?? null,
-                'created_at' => $sale->completed_at ?? now(),
-            ]);
         }
     }
 
@@ -126,7 +116,7 @@ return new class extends Migration
             ->orderBy('id')
             ->chunk(500, function ($movements) use (&$running): void {
                 foreach ($movements as $movement) {
-                    $key = $movement->product_id.'|'.$movement->location_id;
+                    $key = (int) $movement->product_id;
 
                     $onHand = $running[$key]['on_hand'] ?? 0;
                     $reserved = $running[$key]['reserved'] ?? 0;
@@ -171,12 +161,9 @@ return new class extends Migration
                 }
             });
 
-        foreach ($running as $key => $values) {
-            [$productId, $locationId] = explode('|', $key);
-
+        foreach ($running as $productId => $values) {
             DB::table('stock_levels')
-                ->where('product_id', (int) $productId)
-                ->where('location_id', (int) $locationId)
+                ->where('product_id', $productId)
                 ->update([
                     'on_hand' => $values['on_hand'],
                     'reserved' => $values['reserved'],
@@ -196,7 +183,7 @@ return new class extends Migration
             ->orderBy('id')
             ->chunk(500, function ($movements) use (&$running): void {
                 foreach ($movements as $movement) {
-                    $key = $movement->product_id.'|'.$movement->location_id;
+                    $key = (int) $movement->product_id;
 
                     $quantity = (int) $movement->on_hand_delta - (int) $movement->reserved_delta;
                     $running[$key] = ($running[$key] ?? 0) + $quantity;
@@ -208,12 +195,9 @@ return new class extends Migration
                 }
             });
 
-        foreach ($running as $key => $balance) {
-            [$productId, $locationId] = explode('|', $key);
-
+        foreach ($running as $productId => $balance) {
             DB::table('stock_levels')
-                ->where('product_id', (int) $productId)
-                ->where('location_id', (int) $locationId)
+                ->where('product_id', $productId)
                 ->update(['on_hand' => $balance]);
         }
     }

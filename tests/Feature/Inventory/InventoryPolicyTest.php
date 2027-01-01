@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Inventory;
 
-use App\Models\Reservation;
 use App\Models\StockMovement;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
@@ -43,23 +42,5 @@ class InventoryPolicyTest extends TestCase
         $this->assertFalse(Gate::forUser($actor)->allows('create', StockMovement::class));
         $this->assertFalse(Gate::forUser($actor)->allows('update', $movement));
         $this->assertFalse(Gate::forUser($actor)->allows('delete', $movement));
-    }
-
-    public function test_reservations_are_gated_by_their_own_permissions(): void
-    {
-        $viewer = $this->actorWithPermissions(['inventory.view']);
-        $holder = $this->actorWithPermissions(['reservations.view', 'reservations.create']);
-        $supervisor = $this->actorWithPermissions(['reservations.view', 'reservations.create', 'reservations.release']);
-
-        $reservation = Reservation::factory()->create();
-
-        $this->assertFalse(Gate::forUser($viewer)->allows('viewAny', Reservation::class));
-        $this->assertFalse(Gate::forUser($viewer)->allows('create', Reservation::class));
-
-        $this->assertTrue(Gate::forUser($holder)->allows('viewAny', Reservation::class));
-        $this->assertTrue(Gate::forUser($holder)->allows('create', Reservation::class));
-        $this->assertFalse(Gate::forUser($holder)->allows('release', $reservation));
-
-        $this->assertTrue(Gate::forUser($supervisor)->allows('release', $reservation));
     }
 }

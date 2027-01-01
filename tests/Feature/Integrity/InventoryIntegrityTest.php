@@ -3,14 +3,11 @@
 namespace Tests\Feature\Integrity;
 
 use App\Models\AuditLog;
-use App\Models\Location;
 use App\Models\Product;
 use App\Models\ProductPrice;
-use App\Models\Reservation;
 use App\Models\Sale;
 use App\Models\StockMovement;
 use App\Services\InventoryService;
-use App\Services\ReservationService;
 use App\Services\SalesService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -21,8 +18,7 @@ use Tests\TestCase;
  * The rules the shelf must never break.
  *
  * A copy can only be sold once, a sale either happens in full or not at all,
- * the ledger must always agree with the count on the shelf, and a hold must
- * never move the count the manager can see.
+ * and the ledger must always agree with the count on the shelf.
  */
 class InventoryIntegrityTest extends TestCase
 {
@@ -32,15 +28,14 @@ class InventoryIntegrityTest extends TestCase
     {
         $inventory = app(InventoryService::class);
         $sales = app(SalesService::class);
-        $location = Location::factory()->create();
 
         $ready = $this->pricedProduct();
         $empty = $this->pricedProduct();
 
-        $inventory->receive($ready, $location, 5);
+        $inventory->receive($ready, 5);
 
         try {
-            $sales->record($location, [
+            $sales->record([
                 ['product_id' => $ready->id, 'quantity' => 2],
                 ['product_id' => $empty->id, 'quantity' => 1],
             ]);
@@ -51,17 +46,17 @@ class InventoryIntegrityTest extends TestCase
         }
 
         $this->assertSame(0, Sale::query()->count());
-        $this->assertSame(5, $inventory->onHand($ready, $location));
-        $this->assertSame(5, $inventory->available($ready, $location));
+        $this->assertSame(5, $inventory->onHand($ready));
+        $this->assertSame(5, $inventory->available($ready));
         $this->assertSame(0, StockMovement::query()->where('type', 'sale')->count());
         $this->assertSame(1, StockMovement::query()->where('type', 'receipt')->count());
         $this->assertSame(
-            $inventory->ledgerOnHand($ready, $location),
-            $inventory->onHand($ready, $location)
+            $inventory->ledgerOnHand($ready),
+            $inventory->onHand($ready)
         );
         $this->assertSame(
-            $inventory->ledgerAvailable($ready, $location),
-            $inventory->available($ready, $location)
+            $inventory->ledgerAvailable($ready),
+            $inventory->available($ready)
         );
     }
 
@@ -70,15 +65,14 @@ class InventoryIntegrityTest extends TestCase
         $inventory = app(InventoryService::class);
         $sales = app(SalesService::class);
         $product = $this->pricedProduct();
-        $location = Location::factory()->create();
 
-        $inventory->receive($product, $location, 1);
+        $inventory->receive($product, 1);
 
         $succeeded = 0;
 
         for ($attempt = 0; $attempt < 5; $attempt++) {
             try {
-                $sales->record($location, [
+                $sales->record([
                     ['product_id' => $product->id, 'quantity' => 1],
                 ]);
 
@@ -90,81 +84,35 @@ class InventoryIntegrityTest extends TestCase
 
         $this->assertSame(1, $succeeded);
         $this->assertSame(1, Sale::query()->count());
-        $this->assertSame(0, $inventory->onHand($product, $location));
-        $this->assertSame(0, $inventory->available($product, $location));
+        $this->assertSame(0, $inventory->onHand($product));
+        $this->assertSame(0, $inventory->available($product));
         $this->assertSame(
-            $inventory->ledgerOnHand($product, $location),
-            $inventory->onHand($product, $location)
+            $inventory->ledgerOnHand($product),
+            $inventory->onHand($product)
         );
         $this->assertSame(
-            $inventory->ledgerAvailable($product, $location),
-            $inventory->available($product, $location)
+            $inventory->ledgerAvailable($product),
+            $inventory->available($product)
         );
     }
 
-    public function test_a_held_copy_cannot_be_sold_as_well(): void
+    public function test_nothing_is_set_aside_while_the_shop_has_one_store(): void
     {
         $inventory = app(InventoryService::class);
-        $reservations = app(ReservationService::class);
         $sales = app(SalesService::class);
         $product = $this->pricedProduct();
-        $location = Location::factory()->create();
 
-        $inventory->receive($product, $location, 1);
+        $inventory->receive($product, 10);
 
-        $held = false;
+        $sales->record([
+            ['product_id' => $product->id, 'quantity' => 3],
+        ]);
 
-        try {
-            $reservations->reserve($product, $location, 1);
-            $held = true;
-        } catch (ValidationException) {
-            // The hold should have succeeded.
-        }
-
-        $sold = false;
-
-        try {
-            $sales->record($location, [
-                ['product_id' => $product->id, 'quantity' => 1],
-            ]);
-
-            $sold = true;
-        } catch (ValidationException) {
-            // The sale should have been refused.
-        }
-
-        $this->assertTrue($held);
-        $this->assertFalse($sold, 'A copy that is being held cannot be sold.');
-        $this->assertSame(1, Reservation::query()->count());
-        $this->assertSame(0, Sale::query()->count());
-
-        // The copy is still on the shelf, but it is spoken for.
-        $this->assertSame(1, $inventory->onHand($product, $location));
-        $this->assertSame(1, $inventory->reserved($product, $location));
-        $this->assertSame(0, $inventory->available($product, $location));
-        $this->assertSame(
-            $inventory->ledgerAvailable($product, $location),
-            $inventory->available($product, $location)
-        );
-    }
-
-    public function test_a_hold_never_changes_what_the_manager_can_count(): void
-    {
-        $inventory = app(InventoryService::class);
-        $reservations = app(ReservationService::class);
-        $product = $this->pricedProduct();
-        $location = Location::factory()->create();
-
-        $inventory->receive($product, $location, 10);
-
-        $reservations->reserve($product, $location, 3);
-
-        // A physical count of the shelf still finds ten copies.
-        $this->assertSame(10, $inventory->onHand($product, $location));
-
-        // They are spoken for, so only seven can still be sold.
-        $this->assertSame(3, $inventory->reserved($product, $location));
-        $this->assertSame(7, $inventory->available($product, $location));
+        // Nothing is held back, so what the manager counts is what can be sold.
+        $this->assertSame(7, $inventory->onHand($product));
+        $this->assertSame(0, $inventory->reserved($product));
+        $this->assertSame(7, $inventory->available($product));
+        $this->assertSame(0, $inventory->ledgerReserved($product));
     }
 
     public function test_repeated_submission_with_the_same_key_books_the_sale_once(): void
@@ -172,14 +120,13 @@ class InventoryIntegrityTest extends TestCase
         $inventory = app(InventoryService::class);
         $sales = app(SalesService::class);
         $product = $this->pricedProduct();
-        $location = Location::factory()->create();
 
-        $inventory->receive($product, $location, 5);
+        $inventory->receive($product, 5);
 
         $ids = [];
 
         for ($attempt = 0; $attempt < 5; $attempt++) {
-            $sale = $sales->record($location, [
+            $sale = $sales->record([
                 ['product_id' => $product->id, 'quantity' => 1],
             ], 'walk_in', null, null, 'the-same-key');
 
@@ -189,26 +136,21 @@ class InventoryIntegrityTest extends TestCase
         $this->assertCount(1, array_unique($ids));
         $this->assertSame(1, Sale::query()->count());
         $this->assertSame(1, StockMovement::query()->where('type', 'sale')->count());
-        $this->assertSame(4, $inventory->onHand($product, $location));
-        $this->assertSame(4, $inventory->available($product, $location));
+        $this->assertSame(4, $inventory->onHand($product));
+        $this->assertSame(4, $inventory->available($product));
     }
 
     public function test_the_balance_after_chain_matches_the_balance(): void
     {
         $inventory = app(InventoryService::class);
         $sales = app(SalesService::class);
-        $reservations = app(ReservationService::class);
         $product = $this->pricedProduct();
-        $location = Location::factory()->create();
 
-        $inventory->receive($product, $location, 10);
+        $inventory->receive($product, 10);
 
-        $sale = $sales->record($location, [
+        $sale = $sales->record([
             ['product_id' => $product->id, 'quantity' => 3],
         ]);
-
-        $reservation = $reservations->reserve($product, $location, 2);
-        $reservations->release($reservation);
 
         $sales->refund($sale);
 
@@ -217,7 +159,6 @@ class InventoryIntegrityTest extends TestCase
 
         foreach (StockMovement::query()
             ->where('product_id', $product->id)
-            ->where('location_id', $location->id)
             ->orderBy('id')
             ->get() as $movement
         ) {
@@ -228,8 +169,8 @@ class InventoryIntegrityTest extends TestCase
             $this->assertSame($reserved, $movement->reserved_after);
         }
 
-        $this->assertSame($onHand, $inventory->onHand($product, $location));
-        $this->assertSame($reserved, $inventory->reserved($product, $location));
+        $this->assertSame($onHand, $inventory->onHand($product));
+        $this->assertSame($reserved, $inventory->reserved($product));
         $this->assertSame(10, $onHand);
         $this->assertSame(0, $reserved);
     }
@@ -240,55 +181,51 @@ class InventoryIntegrityTest extends TestCase
 
         $inventory = app(InventoryService::class);
         $sales = app(SalesService::class);
-        $reservations = app(ReservationService::class);
-        $location = Location::factory()->create();
         $products = [];
 
-        for ($title = 0; $title < 3; $title++) {
-            $product = $this->pricedProduct();
-            $products[] = $product;
+        for ($product = 0; $product < 3; $product++) {
+            $item = $this->pricedProduct();
+            $products[] = $item;
 
-            $inventory->receive($product, $location, 10);
+            $inventory->receive($item, 10);
         }
 
         for ($step = 0; $step < 60; $step++) {
-            $product = $products[mt_rand(0, 2)];
-            $choice = mt_rand(0, 5);
+            $item = $products[mt_rand(0, 2)];
+            $choice = mt_rand(0, 4);
 
             try {
                 if ($choice === 0) {
-                    $inventory->receive($product, $location, mt_rand(1, 3));
+                    $inventory->receive($item, mt_rand(1, 3));
                 } elseif ($choice === 1) {
-                    $inventory->adjust($product, $location, mt_rand(1, 2));
+                    $inventory->adjust($item, mt_rand(1, 2));
                 } elseif ($choice === 2) {
-                    $sales->record($location, [
-                        ['product_id' => $product->id, 'quantity' => mt_rand(1, 2)],
+                    $sales->record([
+                        ['product_id' => $item->id, 'quantity' => mt_rand(1, 2)],
                     ]);
                 } elseif ($choice === 3) {
-                    $reservations->reserve($product, $location, mt_rand(1, 2));
-                } elseif ($choice === 4) {
-                    $inventory->adjust($product, $location, -mt_rand(1, 2));
+                    $inventory->adjust($item, -mt_rand(1, 2));
                 } else {
-                    $inventory->receive($product, $location, mt_rand(1, 5));
+                    $inventory->receive($item, mt_rand(1, 5));
                 }
             } catch (ValidationException) {
                 // A refused operation must leave everything exactly as it was.
             }
 
-            $this->assertGreaterThanOrEqual(0, $inventory->onHand($product, $location));
-            $this->assertGreaterThanOrEqual(0, $inventory->reserved($product, $location));
-            $this->assertGreaterThanOrEqual(0, $inventory->available($product, $location));
+            $this->assertGreaterThanOrEqual(0, $inventory->onHand($item));
+            $this->assertGreaterThanOrEqual(0, $inventory->reserved($item));
+            $this->assertGreaterThanOrEqual(0, $inventory->available($item));
             $this->assertSame(
-                $inventory->ledgerOnHand($product, $location),
-                $inventory->onHand($product, $location)
+                $inventory->ledgerOnHand($item),
+                $inventory->onHand($item)
             );
             $this->assertSame(
-                $inventory->ledgerReserved($product, $location),
-                $inventory->reserved($product, $location)
+                $inventory->ledgerReserved($item),
+                $inventory->reserved($item)
             );
             $this->assertSame(
-                $inventory->ledgerAvailable($product, $location),
-                $inventory->available($product, $location)
+                $inventory->ledgerAvailable($item),
+                $inventory->available($item)
             );
         }
     }
@@ -303,15 +240,14 @@ class InventoryIntegrityTest extends TestCase
 
         $inventory = app(InventoryService::class);
         $sales = app(SalesService::class);
-        $location = Location::factory()->create();
         $first = $this->pricedProduct();
         $second = $this->pricedProduct();
 
-        $inventory->receive($first, $location, 5);
-        $inventory->receive($second, $location, 5);
+        $inventory->receive($first, 5);
+        $inventory->receive($second, 5);
 
         // The lines are given out of order on purpose.
-        $sales->record($location, [
+        $sales->record([
             ['product_id' => $second->id, 'quantity' => 1],
             ['product_id' => $first->id, 'quantity' => 1],
         ]);
@@ -329,11 +265,10 @@ class InventoryIntegrityTest extends TestCase
         $inventory = app(InventoryService::class);
         $sales = app(SalesService::class);
         $product = $this->pricedProduct();
-        $location = Location::factory()->create();
 
-        $inventory->receive($product, $location, 10);
+        $inventory->receive($product, 10);
 
-        $sale = $sales->record($location, [
+        $sale = $sales->record([
             ['product_id' => $product->id, 'quantity' => 2],
         ]);
 
@@ -346,7 +281,7 @@ class InventoryIntegrityTest extends TestCase
     }
 
     /**
-     * A title with a price in force, ready to be sold.
+     * A product with a price in force, ready to be sold.
      */
     protected function pricedProduct(): Product
     {

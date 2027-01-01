@@ -2,13 +2,11 @@
 
 namespace Tests\Feature\Sales;
 
-use App\Models\Location;
 use App\Models\Product;
 use App\Models\ProductPrice;
 use App\Models\Sale;
 use App\Models\StockMovement;
 use App\Services\InventoryService;
-use App\Services\ReservationService;
 use App\Services\SalesService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -23,24 +21,23 @@ class SalesServiceTest extends TestCase
         $inventory = app(InventoryService::class);
         $sales = app(SalesService::class);
         $product = Product::factory()->create();
-        $location = Location::factory()->create();
 
         ProductPrice::factory()->create([
             'product_id' => $product->id,
             'amount' => 450000,
         ]);
 
-        $inventory->receive($product, $location, 5);
+        $inventory->receive($product, 5);
 
-        $sale = $sales->record($location, [
+        $sale = $sales->record([
             ['product_id' => $product->id, 'quantity' => 2],
         ], 'walk_in', 'Amaka Obi');
 
         $this->assertSame('completed', $sale->status);
         $this->assertSame('walk_in', $sale->channel);
         $this->assertSame('Amaka Obi', $sale->customer_name);
-        $this->assertSame(3, $inventory->onHand($product, $location));
-        $this->assertSame(3, $inventory->available($product, $location));
+        $this->assertSame(3, $inventory->onHand($product));
+        $this->assertSame(3, $inventory->available($product));
 
         $this->assertDatabaseHas('sale_items', [
             'sale_id' => $sale->id,
@@ -63,16 +60,15 @@ class SalesServiceTest extends TestCase
     {
         $sales = app(SalesService::class);
         $product = Product::factory()->create();
-        $location = Location::factory()->create();
 
         ProductPrice::factory()->create([
             'product_id' => $product->id,
             'amount' => 450000,
         ]);
 
-        app(InventoryService::class)->receive($product, $location, 5);
+        app(InventoryService::class)->receive($product, 5);
 
-        $sale = $sales->record($location, [
+        $sale = $sales->record([
             ['product_id' => $product->id, 'quantity' => 2],
         ], 'walk_in', null, null, null, 50000, 25000);
 
@@ -87,14 +83,13 @@ class SalesServiceTest extends TestCase
         $inventory = app(InventoryService::class);
         $sales = app(SalesService::class);
         $product = Product::factory()->create();
-        $location = Location::factory()->create();
 
         ProductPrice::factory()->create(['product_id' => $product->id]);
 
-        $inventory->receive($product, $location, 2);
+        $inventory->receive($product, 2);
 
         try {
-            $sales->record($location, [
+            $sales->record([
                 ['product_id' => $product->id, 'quantity' => 3],
             ]);
 
@@ -103,22 +98,21 @@ class SalesServiceTest extends TestCase
             // The refusal is the point of the test.
         }
 
-        $this->assertSame(2, $inventory->available($product, $location));
+        $this->assertSame(2, $inventory->available($product));
         $this->assertSame(0, Sale::query()->count());
         $this->assertSame(0, StockMovement::query()->where('type', 'sale')->count());
     }
 
-    public function test_a_title_without_a_price_in_force_cannot_be_sold(): void
+    public function test_a_product_without_a_price_in_force_cannot_be_sold(): void
     {
         $inventory = app(InventoryService::class);
         $sales = app(SalesService::class);
         $product = Product::factory()->create();
-        $location = Location::factory()->create();
 
-        $inventory->receive($product, $location, 5);
+        $inventory->receive($product, 5);
 
         try {
-            $sales->record($location, [
+            $sales->record([
                 ['product_id' => $product->id, 'quantity' => 1],
             ]);
 
@@ -127,7 +121,7 @@ class SalesServiceTest extends TestCase
             // The refusal is the point of the test.
         }
 
-        $this->assertSame(5, $inventory->available($product, $location));
+        $this->assertSame(5, $inventory->available($product));
         $this->assertSame(0, Sale::query()->count());
     }
 
@@ -136,20 +130,19 @@ class SalesServiceTest extends TestCase
         $inventory = app(InventoryService::class);
         $sales = app(SalesService::class);
         $product = Product::factory()->create();
-        $location = Location::factory()->create();
 
         ProductPrice::factory()->create(['product_id' => $product->id]);
 
-        $inventory->receive($product, $location, 5);
+        $inventory->receive($product, 5);
 
         $lines = [['product_id' => $product->id, 'quantity' => 2]];
 
-        $first = $sales->record($location, $lines, 'walk_in', null, null, 'counter-1');
-        $second = $sales->record($location, $lines, 'walk_in', null, null, 'counter-1');
+        $first = $sales->record($lines, 'walk_in', null, null, 'counter-1');
+        $second = $sales->record($lines, 'walk_in', null, null, 'counter-1');
 
         $this->assertSame($first->id, $second->id);
         $this->assertSame(1, Sale::query()->count());
-        $this->assertSame(3, $inventory->available($product, $location));
+        $this->assertSame(3, $inventory->available($product));
         $this->assertSame(1, StockMovement::query()->where('type', 'sale')->count());
     }
 
@@ -158,21 +151,20 @@ class SalesServiceTest extends TestCase
         $inventory = app(InventoryService::class);
         $sales = app(SalesService::class);
         $product = Product::factory()->create();
-        $location = Location::factory()->create();
 
         ProductPrice::factory()->create(['product_id' => $product->id]);
 
-        $inventory->receive($product, $location, 5);
+        $inventory->receive($product, 5);
 
-        $sale = $sales->record($location, [
+        $sale = $sales->record([
             ['product_id' => $product->id, 'quantity' => 2],
         ]);
 
         $sales->refund($sale, 'The customer changed their mind.');
 
         $this->assertSame('refunded', $sale->refresh()->status);
-        $this->assertSame(5, $inventory->onHand($product, $location));
-        $this->assertSame(5, $inventory->available($product, $location));
+        $this->assertSame(5, $inventory->onHand($product));
+        $this->assertSame(5, $inventory->available($product));
 
         $this->assertDatabaseHas('stock_movements', [
             'product_id' => $product->id,
@@ -187,13 +179,12 @@ class SalesServiceTest extends TestCase
         $inventory = app(InventoryService::class);
         $sales = app(SalesService::class);
         $product = Product::factory()->create();
-        $location = Location::factory()->create();
 
         ProductPrice::factory()->create(['product_id' => $product->id]);
 
-        $inventory->receive($product, $location, 5);
+        $inventory->receive($product, 5);
 
-        $sale = $sales->record($location, [
+        $sale = $sales->record([
             ['product_id' => $product->id, 'quantity' => 2],
         ]);
 
@@ -201,20 +192,19 @@ class SalesServiceTest extends TestCase
 
         $this->assertSame('voided', $sale->refresh()->status);
         $this->assertNotNull($sale->refresh()->voided_at);
-        $this->assertSame(5, $inventory->available($product, $location));
+        $this->assertSame(5, $inventory->available($product));
     }
 
     public function test_a_sale_cannot_be_refunded_twice(): void
     {
         $sales = app(SalesService::class);
         $product = Product::factory()->create();
-        $location = Location::factory()->create();
 
         ProductPrice::factory()->create(['product_id' => $product->id]);
 
-        app(InventoryService::class)->receive($product, $location, 5);
+        app(InventoryService::class)->receive($product, 5);
 
-        $sale = $sales->record($location, [
+        $sale = $sales->record([
             ['product_id' => $product->id, 'quantity' => 2],
         ]);
 
@@ -225,91 +215,27 @@ class SalesServiceTest extends TestCase
         $sales->refund($sale->refresh());
     }
 
-    public function test_a_sale_against_a_hold_moves_the_copies_once(): void
-    {
-        $inventory = app(InventoryService::class);
-        $reservations = app(ReservationService::class);
-        $sales = app(SalesService::class);
-        $product = Product::factory()->create();
-        $location = Location::factory()->create();
-
-        ProductPrice::factory()->create(['product_id' => $product->id]);
-
-        $inventory->receive($product, $location, 5);
-
-        $reservation = $reservations->reserve($product, $location, 2);
-
-        $sale = $sales->record($location, [
-            ['product_id' => $product->id, 'quantity' => 2],
-        ], 'walk_in', null, null, null, 0, 0, null, $reservation);
-
-        $this->assertSame('fulfilled', $reservation->refresh()->status);
-        $this->assertSame($sale->id, $reservation->refresh()->sale_id);
-
-        // The copies leave the shelf once, and the hold is closed with them.
-        $this->assertSame(3, $inventory->onHand($product, $location));
-        $this->assertSame(0, $inventory->reserved($product, $location));
-        $this->assertSame(3, $inventory->available($product, $location));
-
-        $this->assertSame(1, StockMovement::query()->where('type', 'sale')->count());
-        $this->assertSame(1, StockMovement::query()->where('type', 'reservation_hold')->count());
-
-        $this->assertDatabaseHas('stock_movements', [
-            'product_id' => $product->id,
-            'type' => 'sale',
-            'on_hand_delta' => -2,
-            'reserved_delta' => -2,
-        ]);
-
-        $this->assertSame(
-            $inventory->ledgerAvailable($product, $location),
-            $inventory->available($product, $location)
-        );
-    }
-
-    public function test_a_hold_may_only_be_sold_on_for_the_copies_it_is_holding(): void
-    {
-        $inventory = app(InventoryService::class);
-        $reservations = app(ReservationService::class);
-        $sales = app(SalesService::class);
-        $product = Product::factory()->create();
-        $location = Location::factory()->create();
-
-        ProductPrice::factory()->create(['product_id' => $product->id]);
-
-        $inventory->receive($product, $location, 5);
-
-        $reservation = $reservations->reserve($product, $location, 2);
-
-        $this->expectException(ValidationException::class);
-
-        $sales->record($location, [
-            ['product_id' => $product->id, 'quantity' => 1],
-        ], 'walk_in', null, null, null, 0, 0, null, $reservation);
-    }
-
     public function test_the_ledger_agrees_with_the_balance_after_a_sale(): void
     {
         $inventory = app(InventoryService::class);
         $sales = app(SalesService::class);
         $product = Product::factory()->create();
-        $location = Location::factory()->create();
 
         ProductPrice::factory()->create(['product_id' => $product->id]);
 
-        $inventory->receive($product, $location, 5);
+        $inventory->receive($product, 5);
 
-        $sales->record($location, [
+        $sales->record([
             ['product_id' => $product->id, 'quantity' => 2],
         ]);
 
         $this->assertSame(
-            $inventory->ledgerOnHand($product, $location),
-            $inventory->onHand($product, $location)
+            $inventory->ledgerOnHand($product),
+            $inventory->onHand($product)
         );
         $this->assertSame(
-            $inventory->ledgerAvailable($product, $location),
-            $inventory->available($product, $location)
+            $inventory->ledgerAvailable($product),
+            $inventory->available($product)
         );
     }
 
@@ -317,13 +243,12 @@ class SalesServiceTest extends TestCase
     {
         $sales = app(SalesService::class);
         $product = Product::factory()->create();
-        $location = Location::factory()->create();
 
         ProductPrice::factory()->create(['product_id' => $product->id]);
 
-        app(InventoryService::class)->receive($product, $location, 5);
+        app(InventoryService::class)->receive($product, 5);
 
-        $sale = $sales->record($location, [
+        $sale = $sales->record([
             ['product_id' => $product->id, 'quantity' => 2],
         ]);
 
@@ -332,35 +257,5 @@ class SalesServiceTest extends TestCase
             'auditable_type' => Sale::class,
             'auditable_id' => $sale->id,
         ]);
-    }
-
-    public function test_a_reserved_title_is_not_left_behind_when_the_sale_is_refunded(): void
-    {
-        $inventory = app(InventoryService::class);
-        $reservations = app(ReservationService::class);
-        $sales = app(SalesService::class);
-        $product = Product::factory()->create();
-        $location = Location::factory()->create();
-
-        ProductPrice::factory()->create(['product_id' => $product->id]);
-
-        $inventory->receive($product, $location, 5);
-
-        $reservation = $reservations->reserve($product, $location, 2);
-
-        $sale = $sales->record($location, [
-            ['product_id' => $product->id, 'quantity' => 2],
-        ], 'walk_in', null, null, null, 0, 0, null, $reservation);
-
-        $sales->refund($sale);
-
-        $this->assertSame(5, $inventory->onHand($product, $location));
-        $this->assertSame(0, $inventory->reserved($product, $location));
-        $this->assertSame(5, $inventory->available($product, $location));
-        $this->assertSame('refunded', $reservation->refresh()->status);
-        $this->assertSame(
-            $inventory->ledgerAvailable($product, $location),
-            $inventory->available($product, $location)
-        );
     }
 }

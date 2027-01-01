@@ -36,19 +36,11 @@
                 @can('viewAny', App\Models\StockMovement::class)
                     <flux:sidebar.group :heading="__('Inventory')">
                         <flux:sidebar.item icon="archive-box" :href="route('inventory.stock.index')" :current="request()->routeIs('inventory.stock.index')" wire:navigate>
-                            {{ __('Stock on hand') }}
+                            {{ __('Stock') }}
                         </flux:sidebar.item>
 
                         <flux:sidebar.item icon="document-text" :href="route('inventory.movements.index')" :current="request()->routeIs('inventory.movements.index')" wire:navigate>
-                            {{ __('Stock ledger') }}
-                        </flux:sidebar.item>
-                    </flux:sidebar.group>
-                @endcan
-
-                @can('viewAny', App\Models\Reservation::class)
-                    <flux:sidebar.group :heading="__('Reservations')">
-                        <flux:sidebar.item icon="hand-raised" :href="route('reservations.index')" :current="request()->routeIs('reservations.index')" wire:navigate>
-                            {{ __('Holds') }}
+                            {{ __('Ledger') }}
                         </flux:sidebar.item>
                     </flux:sidebar.group>
                 @endcan
@@ -62,7 +54,7 @@
                 @endcan
 
                 @can('viewAny', App\Models\User::class)
-                    <flux:sidebar.group :heading="__('People')">
+                    <flux:sidebar.group :heading="__('Administration')">
                         <flux:sidebar.item icon="user-group" :href="route('users.index')" :current="request()->routeIs('users.index')" wire:navigate>
                             {{ __('Staff Accounts') }}
                         </flux:sidebar.item>
@@ -101,9 +93,8 @@
                 $heading = match (true) {
                     request()->routeIs('catalogue.products.index') => __('Products'),
                     request()->routeIs('catalogue.categories.index') => __('Categories'),
-                    request()->routeIs('inventory.stock.index') => __('Stock on hand'),
+                    request()->routeIs('inventory.stock.index') => __('Stock'),
                     request()->routeIs('inventory.movements.index') => __('Stock ledger'),
-                    request()->routeIs('reservations.index') => __('Reservations'),
                     request()->routeIs('sales.index') => __('Sales'),
                     request()->routeIs('users.index') => __('Staff Accounts'),
                     request()->routeIs('audit-logs.index') => __('Audit History'),

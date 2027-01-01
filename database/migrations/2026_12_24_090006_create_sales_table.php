@@ -17,9 +17,6 @@ return new class extends Migration
             $table->string('channel')->default('walk_in');
             $table->string('status')->default('pending');
             $table->string('idempotency_key')->unique();
-            $table->foreignId('location_id')
-                ->constrained()
-                ->restrictOnDelete();
             $table->string('customer_name')->nullable();
             $table->string('customer_phone')->nullable();
             $table->char('currency', 3)->default('NGN');

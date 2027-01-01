@@ -1,6 +1,6 @@
 # O'VerSol Bookshop
 
-The shop's back office: catalogue, stock ledger, holds and a shared sales engine.
+The shop's back office: catalogue, stock ledger and a shared sales engine.
 
 **Laravel 13 · Livewire 4 · Flux UI · Tailwind CSS v4 · PostgreSQL**
 
@@ -98,20 +98,28 @@ php artisan db:seed
 ```
 
 `db:seed` creates the three roles (`manager`, `staff`, `technical_admin`),
-the 26 permissions across 7 modules, and the **Main Store** branch that
-everything else hangs off. It also creates a throwaway `test@example.com` account (password
-`password`). It holds no role, so the app is empty for it — ignore it.
+the 23 permissions across 6 modules, a small demonstration catalogue
+(6 categories, 10 products, 9 prices), opening stock and three sales. It
+also creates a throwaway `test@example.com` account (password `password`).
+It holds no role, so the app is empty for it — ignore it.
 
-Optional demonstration data, in this order (each one needs the ones above it):
+Each part is its own seeder, so you can run them one at a time:
 
 ```bash
-php artisan db:seed --class=CatalogueSeeder    # 6 categories, 10 titles, 9 prices
-php artisan db:seed --class=InventorySeeder    # opening stock, 115 copies
-php artisan db:seed --class=ReservationSeeder  # three live holds
-php artisan db:seed --class=SaleSeeder         # three sales
+php artisan db:seed --class=RBACSeeder       # roles and permissions
+php artisan db:seed --class=CatalogueSeeder  # 6 categories, 10 products, 9 prices
+php artisan db:seed --class=InventorySeeder  # opening stock, 111 copies
+php artisan db:seed --class=SaleSeeder       # three sales
 ```
 
 All four are safe to run twice — they never duplicate anything.
+
+> **Coming from an older checkout?** The schema no longer has branches or
+> holds, so an existing database has to be rebuilt rather than migrated:
+>
+> ```bash
+> php artisan migrate:fresh --seed
+> ```
 
 ---
 
@@ -165,7 +173,7 @@ composer test
 ```
 
 That runs the style check, the static analysis and the test suite. The tree
-should come back with **166 passing tests, 581 assertions, 2 skipped**, and
+should come back with **149 passing tests, 922 assertions, 2 skipped**, and
 no errors from Pint or PHPStan.
 
 Run them one at a time while you work:
@@ -206,28 +214,28 @@ $env:CONCURRENCY_TESTS='1'; php artisan test tests/Feature/Integrity/PostgresCon
 
 ```
 app/
-  Console/Commands/      ExpireReservations, CreateManager
-  Livewire/              Catalogue/, Inventory/, Reservations/, Sales/, Dashboard.php
-  Models/                Location, Category, Product, ProductPrice, StockLevel,
-                         StockMovement, Reservation, Sale, SaleItem
+  Console/Commands/      CreateManager
+  Livewire/              Catalogue/, Inventory/, Sales/, Dashboard.php
+  Models/                Category, Product, ProductPrice, StockLevel,
+                         StockMovement, Sale, SaleItem
   Policies/              one policy per model
-  Services/              CatalogueService, InventoryService, ReservationService,
-                         SalesService, AuditLogger, UserManagementService
+  Services/              CatalogueService, InventoryService, SalesService,
+                         AuditLogger, UserManagementService
   Support/Money.php      money as integer minor units
 resources/views/
   livewire/              one Blade file per screen
   layouts/app/           the shell: sidebar, header
 database/
   migrations/            the schema
-  seeders/               RBAC, Location, Catalogue, Inventory, Reservation, Sale
+  seeders/               RBAC, Catalogue, Inventory, Sale
 tests/
   Unit/                  MoneyTest
-  Feature/               Catalogue/, Inventory/, Reservations/, Sales/, Integrity/
+  Feature/               Catalogue/, Inventory/, Sales/, Integrity/
   Concerns/              CreatesActors (makes a user holding exact permissions)
 ```
 
 Screens live at `/catalogue/products`, `/catalogue/categories`,
-`/inventory/stock`, `/inventory/movements`, `/reservations` and `/sales`.
+`/inventory/stock`, `/inventory/movements` and `/sales`.
 
 ---
 
@@ -241,13 +249,12 @@ Read this before you change anything — the tests will hold you to it.
    it. Movements are immutable: the model throws if you try to update or
    delete one. Do not "fix" a count by editing history; write an adjustment.
 
-   **Three stock figures, never one.** `on_hand` is what is physically on the
-   shelf, `reserved` is what is spoken for by a live hold, and `available` is
-   `on_hand − reserved` — the only figure that may be sold. A hold moves
-   `reserved`, **not** `on_hand`: the copies are still there to be counted.
-   Every movement carries both dimensions (`on_hand_delta`,
-   `reserved_delta`) and the balances after them, and the tests assert that
-   all three agree with the ledger.
+   **One store, one balance.** The shop has a single store, so a product has
+   a single balance — there is no branch and no location column anywhere.
+   The ledger still carries two dimensions: `on_hand` (what is physically on
+   the shelf) and `reserved` (what is set aside), and every movement records
+   both the change and the balance after it. `reserved` stays at zero until
+   the order desk arrives; the split is already in place for it.
 
 2. **Money is integer minor units** (kobo for NGN). Never floats, never
    decimals in the database. Use `App\Support\Money` to parse and format.
@@ -277,8 +284,9 @@ Read this before you change anything — the tests will hold you to it.
    dropped. A class named `App\Livewire\Inventory\Stock` renders
    `resources/views/livewire/inventory/stock.blade.php`.
 
-9. **Everything is branch-scoped.** Stock, movements, holds and sales all
-   carry a `location_id`, even though there is only one branch today.
+9. **One store.** The shop has a single store and there is no branch
+   concept anywhere in the code or the schema. Stock, movements and sales
+   belong to the shop itself.
 
 ---
 
@@ -288,8 +296,7 @@ Read this before you change anything — the tests will hold you to it.
 | --- | --- |
 | `File does not exist at path .../livewire/x.blade.php` | The Blade file is not where Livewire 4 expects it. Check rule 8. |
 | New classes have no effect | `npm run build` — the bundle is stale. |
-| "Only N copies are available" | Some copies are spoken for by a live hold. Look at the Set aside column on the Stock screen; those copies are still on the shelf. |
-| "Only N copies are on the shelf" | The count really is that low. Check the Stock ledger screen; do not work around it. |
+| "Only N copies are available" | The count really is that low. Check the Stock ledger screen; do not work around it. |
 | `403` inside a Livewire action | The actor is missing the permission. The error surfaces confusingly as "Invalid Livewire snapshot structure". |
 | Cannot sign in | The account needs a role and a verified email. Use `manager:create`. |
 | Stale config, routes or views | `php artisan optimize:clear` |

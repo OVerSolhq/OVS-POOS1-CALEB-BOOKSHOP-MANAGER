@@ -1,4 +1,4 @@
-<div class="flex flex-col gap-8">
+<div class="flex flex-col gap-6">
 
     {{-- Page heading --}}
     <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
@@ -12,7 +12,7 @@
             </h1>
 
             <p class="mt-4 max-w-xl text-sm leading-relaxed text-zinc-400">
-                {{ __('The shelves of the shop: a category may sit inside another, and every title is filed under one of them.') }}
+                {{ __('The shelves of the shop: a category may sit inside another, and every product is filed under one of them.') }}
             </p>
         </div>
 
@@ -193,7 +193,7 @@
                         <tr>
                             <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Category') }}</th>
                             <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Sits under') }}</th>
-                            <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Titles') }}</th>
+                            <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Products') }}</th>
                             <th class="px-5 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('State') }}</th>
                             <th class="px-5 py-3 text-right text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">{{ __('Actions') }}</th>
                         </tr>

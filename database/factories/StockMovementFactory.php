@@ -2,7 +2,6 @@
 
 namespace Database\Factories;
 
-use App\Models\Location;
 use App\Models\Product;
 use App\Models\StockMovement;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -21,7 +20,6 @@ class StockMovementFactory extends Factory
     {
         return [
             'product_id' => Product::factory(),
-            'location_id' => Location::factory(),
             'type' => 'receipt',
             'on_hand_delta' => 1,
             'on_hand_after' => 1,

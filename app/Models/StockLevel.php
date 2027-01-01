@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['product_id', 'location_id', 'on_hand', 'reserved'])]
+#[Fillable(['product_id', 'on_hand', 'reserved'])]
 class StockLevel extends Model
 {
     /** @use HasFactory<StockLevelFactory> */
@@ -23,11 +23,11 @@ class StockLevel extends Model
     }
 
     /**
-     * The copies that may still be sold: on hand less the ones being held.
+     * The copies that may still be sold: on hand less the ones set aside.
      *
-     * A hold sets copies aside without taking them off the shelf, so the
-     * count a manager can see and the count the shop can sell are two
-     * different numbers.
+     * The shop has one store, so a product has a single balance. The
+     * reserved figure stays at zero until the order desk arrives; the
+     * split is kept so the ledger never has to be reshaped.
      */
     public function available(): int
     {
@@ -40,13 +40,5 @@ class StockLevel extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
-    }
-
-    /**
-     * @return BelongsTo<Location, $this>
-     */
-    public function location(): BelongsTo
-    {
-        return $this->belongsTo(Location::class);
     }
 }

@@ -16,13 +16,10 @@ return new class extends Migration
             $table->foreignId('product_id')
                 ->constrained()
                 ->cascadeOnDelete();
-            $table->foreignId('location_id')
-                ->constrained()
-                ->cascadeOnDelete();
             $table->integer('quantity')->default(0);
             $table->timestamps();
 
-            $table->unique(['product_id', 'location_id']);
+            $table->unique('product_id');
         });
     }
 
